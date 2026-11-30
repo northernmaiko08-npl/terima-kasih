@@ -5898,7 +5898,7 @@ html body:not([data-theme]) {
 </div>
 </div></details>
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
-                ver 3.5.14 © 2026 でじ帖プロジェクト
+                ver 3.5.15 © 2026 でじ帖プロジェクト
             <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -6021,6 +6021,10 @@ html body:not([data-theme]) {
   </div>
   <div id="custom-template-list" style="margin-top:12px;"></div>
 </div>
+</div>
+<div class="toolbar" id="schedule-format-toolbar" style="display:none;">
+<button class="tool-btn" type="button" onclick="execCmd('bold')" aria-label="太字" title="太字"><b>B</b></button>
+<button class="tool-btn" type="button" onclick="execCmd('italic')" aria-label="斜体" title="斜体"><i>I</i></button>
 </div>
 <div contenteditable="true" id="diary-content" placeholder="ここに本文を入力しましょう"></div>
 <div id="char-count" style="text-align: left; font-size: 0.85rem; color: var(--primary-color); margin-top: 6px; font-weight: 500;">
@@ -8932,6 +8936,7 @@ function openEditor(type = 'diary', id = null) {
     const tagsInput = document.getElementById('diary-tags');
     const diaryFields = document.getElementById('diary-only-fields');
     const diaryFooter = document.getElementById('diary-only-footer');
+    const scheduleFormatToolbar = document.getElementById('schedule-format-toolbar');
     const charCountEl = document.getElementById('char-count');
     if (charCountEl) charCountEl.classList.toggle('schedule-char-count', type === 'schedule');
 
@@ -8940,6 +8945,7 @@ function openEditor(type = 'diary', id = null) {
         dateInput.removeAttribute('min');
         diaryFields.classList.remove('hidden'); 
         diaryFooter.classList.remove('hidden'); 
+        if (scheduleFormatToolbar) scheduleFormatToolbar.style.display = 'none';
         if (charCountEl) charCountEl.style.display = 'block';
         titleInput.placeholder = "タイトル"; 
     } else { 
@@ -8947,6 +8953,7 @@ function openEditor(type = 'diary', id = null) {
         dateInput.min = getLocalDateString(new Date());
         diaryFields.classList.add('hidden'); 
         diaryFooter.classList.add('hidden'); 
+        if (scheduleFormatToolbar) scheduleFormatToolbar.style.display = 'flex';
         if (charCountEl) charCountEl.style.display = 'none';
         titleInput.placeholder = "タイトル"; 
     }
@@ -10242,7 +10249,10 @@ function updatePaginationButtons(prevBtnId, nextBtnId, currentPage, totalPages) 
 
         function updateFormatButtonState(editor, cmd, active) {
             const editorView = editor?.id === 'memo-content' ? '#view-memo-editor' : '#view-editor';
-            const button = document.querySelector(`${editorView} button[onclick="execCmd('${cmd}')"]`);
+            const buttonSelector = editor?.id === 'diary-content' && currentEditingType === 'schedule'
+                ? `#schedule-format-toolbar button[onclick="execCmd('${cmd}')"]`
+                : `${editorView} button[onclick="execCmd('${cmd}')"]`;
+            const button = document.querySelector(buttonSelector);
             if (button) {
                 button.classList.toggle('active', !!active);
                 button.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -10362,17 +10372,17 @@ function updatePaginationButtons(prevBtnId, nextBtnId, currentPage, totalPages) 
             syncFormatButtonStates(editor);
         }, true);
 
-        // カーソルを別の位置へ移動したときだけ、その位置の実際の書式を新しい基準にする。
+        // カーソルをタップ・移動しても、ツールバーで指定した書式状態は変更しない。
+        // ブラウザが移動先の文字の書式に合わせて入力状態を変えてしまう場合だけ、
+        // 保存してある明示的なオン・オフ状態へ戻す。状態の変更は execCmd のクリック時のみ。
         document.addEventListener('mouseup', function (event) {
             const editor = getActiveFormattingEditor();
             if (!editor || (event.target !== editor && !editor.contains(event.target))) return;
             const selection = window.getSelection();
             if (!selection || !selection.rangeCount || !editor.contains(selection.anchorNode) || !selection.isCollapsed) return;
-            const state = {
-                bold: !!document.queryCommandState('bold'),
-                italic: !!document.queryCommandState('italic')
-            };
-            formatToggleStates.set(editor, state);
+            const state = getFormatState(editor);
+            setBrowserFormatState('bold', state.bold);
+            setBrowserFormatState('italic', state.italic);
             syncFormatButtonStates(editor);
         }, true);
         document.addEventListener('keyup', function (event) {
@@ -13336,6 +13346,16 @@ html body #lock-screen #pass-input:focus-visible {
 }
 </style>
 
+
+<style id="schedule-format-toolbar-no-gray-background">
+/* 予定ページの太字・斜体ツールバー背面の灰色をなくす */
+#schedule-format-toolbar {
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+}
+</style>
+
 </body></html>`;
 }
 function downloadHtmlFile(html,filename){const blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -15346,6 +15366,16 @@ html body #view-calendar #selected-day-entries .diary-item {
     document.addEventListener('keydown', moveTitleFocusToBody);
 })();
 </script>
+
+
+<style id="schedule-format-toolbar-no-gray-background">
+/* 予定ページの太字・斜体ツールバー背面の灰色をなくす */
+#schedule-format-toolbar {
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+}
+</style>
 
 </body>
 
