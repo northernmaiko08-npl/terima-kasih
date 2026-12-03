@@ -5388,20 +5388,6 @@ html body:not([data-theme]) {
 <option id="option-cosmos" style="display: none;" value="cosmos">ギャラクシー</option>
 </select>
 </div>
-<div class="setting-row" id="language-setting-row">
-<span><strong>言語</strong></span>
-<select class="kawaii-select" id="language-select">
-<option value="ja">日本語</option>
-<option value="en">English</option>
-<option value="ms">Bahasa Melayu</option>
-<option value="zh">中文</option>
-<option value="ta">தமிழ்</option>
-<option value="ko">한국어</option>
-<option value="vi">Tiếng Việt</option>
-<option value="de">Deutsch</option>
-<option value="ru">Русский</option>
-</select>
-</div>
 <div class="card data-management-card">
 <h4>データ管理</h4>
 
@@ -8693,10 +8679,11 @@ function confirmEditorLeave(destination = 'page') {
     editorNavigationPromptOpen = false;
     return answer;
 }
-window.addEventListener('beforeunload', event => {
-    if (!editorSaveInProgress && hasUnsavedEditorChanges()) {
-        event.preventDefault();
-        event.returnValue = '';
+window.addEventListener('beforeunload', () => {
+    // 終了・再読み込みの直前にも下書きを同期保存する。
+    // 下書き復元を行うため、未保存警告でアプリの終了を妨げない。
+    if (!editorSaveInProgress && typeof window.__dejichoPersistEditorDraft === 'function') {
+        try { window.__dejichoPersistEditorDraft(); } catch (error) {}
     }
 });
 
@@ -15393,278 +15380,398 @@ html body #view-calendar #selected-day-entries .diary-item {
 }
 </style>
 
-<script id="dejicho-english-localization-v1">
-(function(){
-'use strict';
-const EN = {
-'ホーム':'Home','日記':'Diary','カレンダー':'Calendar','ギャラリー':'Gallery','タグ':'Tags','設定':'Settings',
-'メモ':'Notes','ブックマーク':'Bookmarks','戻る':'Back','保存':'Save','編集する':'Edit','削除':'Delete','キャンセル':'Cancel','決定':'Confirm','確認':'Verify','閉じる ×':'Close ×',
-'パスコードを入力':'Enter your passcode','※アプリを保護しています':'Your app is protected','パスコードを忘れた場合':'Forgot your passcode?','本人確認':'Identity verification','本人確認パスコードと合言葉を入力してください':'Enter your recovery passcode and secret phrase','記録を準備しています...':'Preparing your records...',
-'今日はどんな1日だったかな？さっそく記録しよう！':'How was your day? Let’s write it down!','最近の日記':'Recent entries','過去の日記':'On This Day','感情ヒートマップ':'Mood heatmap','今日の記録が、明日の彩りになる。':'Today’s memories add color to tomorrow.',
-'今月':'This month','過去1週間':'Past 7 days','過去1ヶ月間':'Past 30 days','過去100日間':'Past 100 days','すべての期間':'All time','の統計':'Statistics','統計期間':'Statistics period','投稿数:':'Entries:','件':'entries','枚':'photos',
-'日記を検索...':'Search entries...','月で絞り込む':'Filter by month','新しい順':'Newest first','古い順':'Oldest first','タイトル昇順':'Title (A–Z)','最近見た順':'Recently viewed','件数の多い順':'Most used first','件数の少ない順':'Least used first',
-'◀ 前へ':'◀ Previous','次へ ▶':'Next ▶','0 件':'0 entries','0 件のブックマーク':'0 bookmarks','メモ 0 件':'0 notes','まだメモはありません':'No notes yet','新規作成':'New note','タイトル':'Title','チェックリスト':'Checklist','項目を追加':'Add item','0文字':'0 characters','0 文字':'0 characters',
-'テーマデザイン':'Theme','クラシック':'Classic','ゆめかわ':'Dreamy','ダーク':'Dark','夜空':'Night Sky','えだまめ':'Edamame','ラッキー':'Lucky','デビル':'Devil','アルファベータ':'Alpha Beta','タイムテーブル':'Timetable','モダンノート':'Modern Notes','レジェンド':'Legend','ギャラクシー':'Galaxy','言語':'Language',
-'データ管理':'Data Management','データ自動保存':'Automatic Backup','設定済みのJSONバックアップへ、現在のデータをすぐに上書きします。':'Immediately overwrite your configured JSON backup with the latest data.','今すぐ接続':'Sync Now','バックアップ':'Backup','データ自動保存を利用できない環境では、JSONファイルを手動で保存できます。':'If automatic backup is unavailable, you can save a JSON file manually.','今すぐ保存':'Save Now','JSONから復元':'Restore from JSON','既存のJSONバックアップを選択して、この端末のデータを復元します。':'Choose an existing JSON backup to restore your data on this device.','データ復元':'Restore Data','エクスポート':'Export','日記を読み返せるHTMLとして書き出します。':'Export your diary entries as an HTML file you can read later.','データ書出し':'Export Data','全データ初期化':'Reset All Data','日記や予定など、すべての記録を削除します。設定済みのJSONバックアップファイル自体は削除しません。':'Delete all entries, events, and other records. Your configured JSON backup file will not be deleted.','初期化する':'Reset',
-'セキュリティ':'Security','パスコード変更':'Change Passcode','設定する':'Set Up','パスコード画面':'Passcode Screen','表示する':'Show','スキップする':'Skip','「スキップする」を選ぶと、次回起動・更新時からパスコード画面を省略します。':'If you choose “Skip,” the passcode screen will be skipped on your next launch and after updates.','サポート':'Support','このアプリについて / 使い方ガイド':'About This App / User Guide','データ保護確認':'Data Protection','永続ストレージを利用し、ブラウザによるストレージの自動削除からデータを保護します。':'Use persistent storage to help protect your data from automatic browser storage cleanup.','自動バックアップ':'Automatic backup','未設定':'Not configured','永続ストレージ':'Persistent storage','有効化を確認中…':'Checking availability…','使用容量':'Storage used','保存可能容量':'Available storage',
-'日常テンプレ':'Daily','記録テンプレ':'Journal','一言テンプレ':'Quick note','勉強テンプレ':'Study','仕事テンプレ':'Work','作業テンプレ':'Tasks','体調テンプレ':'Well-being','運動テンプレ':'Exercise','食事テンプレ':'Meals','遊びテンプレ':'Leisure','推し活テンプレ':'Fandom','旅行テンプレ':'Travel','五感テンプレ':'Senses','愚痴テンプレ':'Vent','遺言テンプレ':'Legacy','テンプレートを選択':'Choose a template','テンプレ挿入':'Insert Template','オリジナルテンプレート作成':'Create Custom Template','オリジナルテンプレを作成':'Create a custom template','テンプレートを保存':'Save Template','編集をキャンセル':'Cancel Editing','添付は複数枚可能です':'You can attach multiple images','写真を選ぶ':'Choose Photos','予定を立てる':'Add an Event','日記を書く':'Write an Entry',
-'📓 でじ帖 - Offline Diary とは':'📓 About Dejicho – Offline Diary','💡 でじ帖の基本理念':'💡 The Philosophy Behind Dejicho','📖 使い方と機能の詳細ガイド':'📖 User Guide & Feature Details','🧭 さらに詳しい機能ガイド':'🧭 More Feature Details','📝 記録を探す・整理する':'📝 Find and Organize Your Records','📊 記録を振り返る':'📊 Look Back on Your Records','💾 記録を保存・守る':'💾 Save and Protect Your Records','🎨 自分好みに使い続ける':'🎨 Make It Your Own','⚠️ 安全に使い続けるための重要事項':'⚠️ Important Safety Information','⚖️ 利用ガイドラインと免責事項':'⚖️ Guidelines and Disclaimer',
-'1. なぜ「オフライン」なのか':'1. Why Offline?','2. 記憶の彩りを可視化する':'2. Visualize the Colors of Your Memories','3. 自由で心地よい空間づくり':'3. Create a Space That Feels Right','1. 感情と記憶を刻む「日記保存」':'1. Save Your Feelings and Memories in Diary Entries','2. 予定を自由にデザインできる「カレンダーと予定管理」':'2. Plan Freely with the Calendar','3. 自己理解を深める「統計と分析」':'3. Understand Yourself Through Statistics','4. あなたらしさを彩る「カスタマイズ機能」':'4. Customize the App to Suit You',
-'セキュリティ強化：ユーザーHTMLの許可リスト無害化と画像URL検証を適用。認証・暗号鍵方式は変更しない。':'Security update: user HTML is sanitized using an allowlist and image URLs are validated. Authentication and encryption-key methods remain unchanged.'
-};
-Object.assign(EN, {
-'※初回起動です。お好きなパスコードを設定し、次回のログイン時までに忘れないようにしてください。':'First time here? Set a passcode and make sure you remember it for your next login.',
-'セキュリティ強化：ユーザーHTMLの許可リスト無害化と画像URL検証を適用。認証・暗号鍵方式は変更しない。':'Security update: user-generated HTML is sanitized with an allowlist, and image URLs are validated. Authentication and encryption-key methods are unchanged.',
-'で じ 帖':'Dejicho','今日はどんな1日だったかな？さっそく記録しよう！':'How was your day? Start writing about it!','今日の記録が、明日の彩りになる。':'Today’s moments bring color to tomorrow.','過去の日記':'On This Day','感情ヒートマップ':'Mood Heatmap','の統計':'Statistics','投稿数:':'Entries:','件':'entries','枚':'photos','日':'Sun','月':'Mon','火':'Tue','水':'Wed','木':'Thu','金':'Fri','土':'Sat','0 枚のギャラリー':'0 photos in Gallery','0 件のタグ':'0 tags','0 件のブックマーク':'0 bookmarks','メモ 0 件':'0 notes','まだメモはありません':'No notes yet','新規作成':'Create New','項目を追加':'Add Item','0文字':'0 characters','0 文字':'0 characters','タイトル昇順':'Title (A–Z)','件数の多い順':'Most used first','件数の少ない順':'Least used first','テーマデザイン':'Theme','クラシック':'Classic','ゆめかわ':'Dreamy','ダーク':'Dark','夜空':'Night Sky','えだまめ':'Edamame','ラッキー':'Lucky','デビル':'Devil','アルファベータ':'Alpha Beta','タイムテーブル':'Timetable','モダンノート':'Modern Notes','レジェンド':'Legend','ギャラクシー':'Galaxy','言語':'Language',
-'📓 でじ帖 - Offline Diary とは':'📓 About Dejicho – Offline Diary','「でじ帖(でじちょう)」は、インターネット上の喧騒から切り離された、あなただけのために用意された':'Dejicho is a personal space, set apart from the noise of the online world, created just for you: an',
-'「オフライン完結型ダイアリー」':'offline-first diary','です。 SNSで誰かの反応を気にしたり、クラウドサービスに個人データを預けたりすることに、ふと疲れを感じることはありませんか？':'Have you ever felt tired of worrying about reactions on social media or entrusting your personal data to cloud services?',
-'本アプリは、そんな現代において、自分の思考と純粋に向き合える「静かな場所」を提供することを目指して開発されました。 単なる日記帳としての機能を超え、あなたの日常を記録し、自己理解を深めるためのパートナーとなることを意図しています。':'Dejicho was created to offer a quiet place where you can focus on your own thoughts in a noisy, always-connected world. More than a simple diary, it is designed to help you record everyday life and better understand yourself.',
-'このアプリ名の由来は「デジタル」を意味する「でじ」と、手帳や記録帳を表す「帖」を組み合わせて作られています。 単なるメモアプリや作業ツールではなく、':'The name combines “deji,” short for “digital,” with “cho,” a Japanese word for a notebook or record book. It is meant to feel less like a utility or task manager and more like',
-'“自分の日常や感情、思い出を静かに積み重ねていく記録帳”':'a personal journal where everyday moments, feelings, and memories quietly build up over time.',
-'💡 でじ帖の基本理念':'💡 The Philosophy Behind Dejicho','1. なぜ「オフライン」なのか':'1. Why Offline?','一般的な日記アプリの多くは、データを運営会社のサーバーに送信します。しかし「でじ帖」は、あなたが入力した一文字、添付した一枚の写真を、決して外へは出しません。 データはすべて、あなたがお使いのデバイスの内部（ブラウザの保存領域）にのみ、隔離保存されます。':'Many diary apps send your data to the company’s servers. Dejicho, by contrast, keeps everything you enter—including every character and attached photo—inside your device, in your browser’s local storage.',
-'この「手元にしかない」という不自由さこそが、「誰にも絶対に見られない」という安心感をつくり、あなたの最も素直な言葉を引き出す鍵となります。':'Keeping your records on your own device may be less convenient, but it can offer peace of mind and a space to write honestly, without worrying about who might see them.',
-'( ※このように説明しておりますが、実際は開発者である私の技術力不足により外部接続のような開発を進めることができない、ということがオフラインである最大の理由となります。これによって利用者の皆様には少々不便な思いをお掛けしてしまう機能が一部存在しておりますが、何卒ご了承ください。)':'(A note from the developer: the main reason Dejicho is offline is that my current development skills do not yet allow me to build features that rely on external services. As a result, some features may be less convenient. Thank you for your understanding.)',
-'2. 記憶の彩りを可視化する':'2. Make the Colors of Your Memories Visible','私たちは、毎日たくさんの感情を抱いて生きています。しかし、その多くは時間の経過とともに霧散してしまいます。 「でじ帖」は、文章だけでなく「5段階の感情アイコン」や「写真」を組み合わせることで、その時の心の色彩を鮮明に保存します。':'We experience many emotions every day, but they can fade with time. Dejicho lets you preserve how you felt by combining written entries with five mood levels and photos.',
-'積み重ねた日々は「ヒートマップ」や「グラフ」として可視化され、数ヶ月後に振り返ったとき、自分でも気づかなかった心のバイオリズムやパターンなどを、客観的なデータとして発見できるはずです。':'Your entries are visualized in heatmaps and charts. When you look back months later, you may discover patterns in your moods and routines that you had not noticed before.',
-'3. 自由で心地よい空間づくり':'3. Create a Space That Feels Right','長く使い続けていただくために、デザインやゲーミフィケーションにもこだわりました。 あなたの今の気分にフィットする多彩な':'To make Dejicho enjoyable over the long term, care has gone into both its design and small game-like rewards. Choose from a range of',
-'テーマデザイン(全12種類)':'12 themes','を用意しています。 また、連続更新カウント機能や特定のアクションを起こすことによって新しいカラーテーマが解放される仕組みも実装しているので、日記を書くモチベーションを高めることができます。 お気に入りの喫茶店でノートを広げるような感覚で、いつでもどこでも、自分だけの日記”帖”を開いてください。':'to suit your mood. Streaks and in-app achievements can also unlock new themes, giving you a little extra motivation to keep writing. Open your own personal journal whenever and wherever you like—like settling down with a notebook at your favorite café.',
-'📖 使い方と機能の詳細ガイド':'📖 User Guide & Feature Details','「でじ帖」は、単なる日記帳以上の体験を提供するために設計されています。主な4つの機能について、その詳細な活用方法を解説します。':'Dejicho is designed to offer more than a traditional diary. This guide explains how to make the most of its four core features.',
-'1. 感情と記憶を刻む「日記保存」':'1. Save Your Feelings and Memories','画面右下の万年筆ボタン、またはカレンダーの各日付から日記を作成できます。 最大の特徴は、その日の気分を5段階のアイコンで選択できる点です。言葉にできないモヤモヤや、最高にハッピーな瞬間を直感的に記録してください。 テキストエリアでは文字数制限を気にせず、思いのままに綴ることができます。また、画像は複数枚の同時添付に対応しており、日常の風景を視覚的にも残せます。(ただし、お使いのデバイスによっては日記1枚につき大量の枚数の写真保存や数千文字を超える文字数などが原因で、本アプリ及びデバイスの動作が重くなる可能性があります。) 入力されたデータは、保存ボタンを押した瞬間にブラウザのIndexedDBという高速なデータベースに書き込まれます。':'Create an entry using the pen button in the lower-right corner or by selecting a date on the calendar. Choose one of five mood icons to capture how you felt that day—from hard-to-explain emotions to your happiest moments. Write freely in the text area, and attach multiple photos to preserve the scenes around you. (Depending on your device, storing many photos in one entry or writing several thousand characters may slow down the app or your device.) When you tap Save, your entry is written to IndexedDB, a database stored in your browser.',
-'また、保存した日記は「日記」ページから振り返ることができます。アプリ内動作の高速化と一覧の見やすさを両立するため、日記は1ページにつき30件、タグは15件、ギャラリーは30件ずつ表示するページネーション形式を採用しています。さらに検索機能やその日の感情フィルターで日記を絞ることができるため、より詳しく過去の日記を検索することができます。':'You can revisit saved entries on the Diary page. To keep the app responsive and the lists easy to browse, entries are shown 30 per page, tags 15 per page, and gallery items 30 per page. Search and mood filters also make it easier to find a particular memory.',
-'2. 予定を自由にデザインできる「カレンダーと予定管理」':'2. Plan Your Days with the Calendar','カレンダー画面では、過去の記録を振り返るだけでなく、未来の予定を「タスク」として登録できます。 予定がある日にはカレンダー上にドットが表示され、一目でスケジュールの密度が把握可能です。 過去の日記と未来の予定が一つの時間軸でつながることで、あなたの生活の全体像を可視化します。':'The calendar is for more than looking back: you can also add future plans as tasks. A dot marks each day with a scheduled item, making busy periods easy to spot. By bringing past entries and future plans together on one timeline, the calendar gives you a broader view of your life.',
-'3. 自己理解を深める「統計と分析」':'3. Understand Yourself with Statistics','記録が蓄積されると、ホーム画面の「統計」タブが真価を発揮します。':'As you build up your records, the Statistics section on the Home screen becomes more useful.',
-'100日間の記録頻度と感情の起伏が、タイルの色（5種類）で表現されます。どの時期に自分が活動的だったか、あるいは休息が必要だったかが視覚的に分かります。':'Your activity and mood over the past 100 days are shown using five tile colors. You can quickly see when you were active and when you may have needed more rest.',
-'一定期間の気分の波をラインチャートで表示します。週単位、月単位でのメンタルの安定度を確認するセルフケアツールとして活用してください。':'A line chart shows how your mood changes over a selected period. Use it as a self-care tool to reflect on your emotional patterns week by week or month by month.',
-'これらのデータは、すべて端末内でリアルタイムに計算・生成されており、プライバシーを保ったまま高度な分析が可能です。':'All of these statistics are calculated on your device in real time, allowing you to explore your records while keeping them local.',
-'4. あなたらしさを彩る「カスタマイズ機能」':'4. Customize Dejicho to Make It Yours','設定画面の「テーマ変更」から、アプリ全体の雰囲気を一瞬で切り替えることができます。 気分転換の「夜空」、集中力を高めるシンプルな「ダーク」、明るくポップな「ゆめかわ」など、その時の気分や周囲の明るさに合わせて最適なUIを選択してください。 また、フォントサイズや表示の細部も、あなたが長く使い続けたいと思える心地よい空間になるよう調整されています。':'Change the app’s overall look at any time from Theme in Settings. Choose Night Sky for a change of pace, the simple Dark theme when you want to focus, or the bright and playful Dreamy theme. You can also adjust text size and other display details to create a comfortable space you will enjoy using.',
-'🧭 さらに詳しい機能ガイド':'🧭 More Feature Details','📝 記録を探す・整理する':'📝 Find and Organize Your Records','📊 記録を振り返る':'📊 Reflect on Your Records','💾 記録を保存・守る':'💾 Save and Protect Your Records','🎨 自分好みに使い続ける':'🎨 Make Dejicho Your Own','⚠️ 安全に使い続けるための重要事項':'⚠️ Important Information for Safe Use','⚖️ 利用ガイドラインと免責事項':'⚖️ Usage Guidelines and Disclaimer',
-'日記が増えても目的の記録を見つけやすいよう、「日記」ページには検索機能が用意されています。 タイトルや本文だけでなく、登録したタグなども活用して、過去の記録を絞り込めます。 さらに、その日の気分によるフィルターにも対応しているため、「あのとき何を書いたか」だけでなく、 「どんな気分だった日に何を書いたか」という探し方もできます。':'The Diary page includes search tools to help you find an entry even as your collection grows. Search by title, body text, or tags, and filter by mood. You can look not only for what you wrote, but also for entries written when you felt a certain way.',
-'日記本文などに「#キーワード」と入力すると、表示されたハッシュタグをタップしてブラウザで検索できます。たとえば「#旅行」と書いておけば、「旅行」の検索結果をブラウザで開けます。':'Type a “#keyword” in an entry and tap the hashtag to search for it in your browser. For example, tapping “#travel” opens browser search results for travel.',
-'検索文字列は入力された表記をそのまま比較するだけではなく、検索用の正規化処理を通して扱われます。 そのため、ひらがな・カタカナの表記ゆれや英字の大文字・小文字などを意識しすぎずに検索できるよう工夫されています。':'Search terms are normalized before they are compared. This helps account for variations such as hiragana versus katakana and uppercase versus lowercase English letters.',
-'日記には複数のタグを付けることができ、タグ一覧から特定のテーマだけをまとめて振り返れます。 例えば「学校」「旅行」「音楽」「勉強」など、自分なりの分類を作っておくと、 日付順だけでは見つけにくい記録をテーマ単位で読み返せます。 タグ一覧にも並び替え・ページ移動の仕組みがあり、記録量が増えても一覧が一度に膨大にならないよう設計されています。':'You can add multiple tags to an entry and use the Tags page to revisit records by topic. Create your own categories—such as school, travel, music, or study—to find memories that may be hard to locate by date alone. Tags can also be sorted and browsed page by page, so the list stays manageable as it grows.',
-'記録が何百件、何千件と増えた場合でも、すべてを一画面に一度に表示しない仕組みを採用しています。 日記一覧とタグ一覧はページ単位で表示され、ギャラリーも別のページ単位で写真を表示します。 これにより、長期間使い続けた場合でも画面の情報量を抑え、目的のページへ移動しやすくしています。':'Even if you collect hundreds or thousands of records, Dejicho does not load them all onto one screen. Diary entries and tags are paginated, as are gallery photos. This keeps the interface manageable and makes it easier to move through large collections.',
-'一覧には並び替え機能もあり、新しい順・古い順などから目的に合った見方へ切り替えられます。':'Lists can be sorted in different ways, including newest first and oldest first.',
-'ギャラリーでは、日記に添付した写真を日記本文とは別に一覧で振り返れます。 新しい順・古い順に加えて「最近見た順」に切り替えられるため、 さっき見返した写真や、最近気になった思い出をもう一度探すときにも便利です。':'The Gallery lets you browse photos attached to diary entries separately from the entry text. Sort them by newest, oldest, or recently viewed to quickly find a photo or memory you looked at not long ago.',
-'写真は拡大表示にも対応しており、拡大画面では前後の画像へ移動できます。 PC・スマートフォンのどちらでも写真を大きく確認しやすいように作られています。':'Photos can be enlarged, and you can move to the previous or next image in the viewer. The display is designed to make photos easy to inspect on both computers and smartphones.',
-'5. カレンダーは「記録」と「予定」を同じ時間軸で管理':'5. Keep Entries and Plans on One Calendar','カレンダーから特定の日付を選んで、その日の日記を新規作成することもできます。 「今日は何を書こう」と思ったときだけでなく、特定の日付の記録を先に用意したい場合にも利用できます。':'Select a date on the calendar to create an entry for that day. This is useful not only when you are wondering what to write today, but also when you want to prepare an entry for a specific date in advance.',
-'「あとでもう一度読み返したい」「特に大切な記録として残しておきたい」という日記には、ブックマークを付けられます。 日記の閲覧画面にあるブックマークボタンから追加・解除でき、ブックマークした日記は専用の「ブックマーク」ページにまとめて表示されます。':'Bookmark entries you want to revisit or keep especially close. Add or remove a bookmark using the button in the entry viewer. All bookmarked entries appear together on the Bookmarks page.',
-'ブックマーク一覧では、日付順などの並び替えにも対応しているため、保存しておきたい記録が増えても目的の日記を探しやすくなっています。 ブックマークは日記そのものに紐づいて保存されるため、日記を編集してもブックマーク状態は維持されます。':'The Bookmarks list can be sorted by date, making saved entries easy to find as the list grows. Bookmarks are linked to the entries themselves, so editing an entry does not remove its bookmark.',
-'「メモ」は、日記とは分けて、ちょっとした文章や一時的に残しておきたい情報をすぐ保存できる独立した記録機能です。 ホーム画面のメモボタンから開くことができ、メモにはタイトルと本文を付けて保存できます。 メモ一覧では更新日時の新しいものから表示され、メモをタップすると閲覧画面で本文を読み返せます。':'Notes are separate from diary entries and are designed for quick thoughts or information you want to keep temporarily. Open Notes from the Home screen and save a title and body. Notes are listed by most recently updated, and you can tap one to read it.',
-'メモにはチェックリストも追加でき、項目ごとの完了状態を閲覧画面から切り替えられます。 本文中にURLを入力した場合は閲覧時にリンクとして扱われるため、参照先をすぐ開くこともできます。 作成できるメモは最大5個までで、不要になったメモは編集画面から削除できます。 日記とは別枠で管理されるため、「日記として残すほどではないが、今すぐ手元に置いておきたい情報」を記録する用途に向いています。':'You can add checklists to notes and mark individual items as complete from the viewer. URLs in the note body become clickable links. You can create up to five notes and delete ones you no longer need from the edit screen. Notes are managed separately from diary entries, making them useful for information you want close at hand but do not need to preserve as a diary.',
-'グラフには表示期間や表示方法を切り替えるための機能もあり、 短期間の変化を細かく見る使い方と、長期間の傾向を見る使い方を切り替えられます。 ヒートマップの各日付を操作して、その日の記録を確認することもできます。':'Charts let you change the displayed period and view, so you can examine short-term changes or longer-term patterns. You can also select a date on the heatmap to open that day’s entry.',
-'編集画面にはテンプレート機能があり、毎回ゼロから文章を考えなくても、 決まった形式の記録を書き始められます。 日常の記録、簡単なメモ、一言記録など、複数のテンプレートから選択して本文へ挿入できます。':'The editor includes templates to help you get started without writing from scratch each time. Choose from formats for daily journaling, quick notes, short entries, and more, then insert the template into the body.',
-'テンプレートは現在のカーソル位置を考慮して挿入されるため、 すでに書き始めた文章の途中へ追加したり、必要な場所から記録を続けたりできます。':'Templates are inserted at the current cursor position, so you can add one in the middle of text you have already written or continue from wherever you need.',
-'写真を添付するときは、画像プレビューで保存前の状態を確認できます。 不要な写真はプレビュー段階で取り除くこともできます。 また、保存時には画像をそのまま巨大なデータとして保持し続けないよう、リサイズ処理が行われます。':'When attaching photos, you can preview them before saving and remove any you do not want to keep. Images are resized when saved to avoid storing unnecessarily large files.',
-'写真を多用する場合でも、アプリ側で一定の軽量化を行うことで、 長期間の利用に伴うストレージ負荷を抑えることを意識した設計になっています。':'The app also reduces image sizes to help limit storage use over time, even if you attach photos frequently.',
-'保存した日記は閲覧画面で、日付・気分・本文・タグ・添付画像をまとめて確認できます。 本文中のURLなどは閲覧時にリンクとして扱えるようになっており、 記録の中に残しておいたWeb上の情報へアクセスしやすくしています。':'In the entry viewer, you can see the date, mood, text, tags, and attached photos together. URLs in the entry body are displayed as links, making it easy to revisit websites you saved in your records.',
-'書き出されたHTMLは単体で開くことができ、日記ページと同じ仕組みの検索バー、 表記揺れに配慮した検索、日付による絞り込み、感情による絞り込みに対応しています。':'The exported HTML file can be opened on its own. It includes a search bar similar to the one on the Diary page, along with search normalization and filters by date and mood.',
-'このHTML書き出しは「復元用バックアップ」とは目的が異なります。アプリへ戻すためのデータ保存には「バックアップ」を、人が読み返すための保存版を作るには「日記をエクスポート」を使い分けてください。':'HTML export is different from a restore backup. Use Backup to save data that you may want to restore into the app, and Export Diary to create a readable copy for browsing.',
-'JSONバックアップは、機種変更時のデータ移行や、万一のデータ消失に備えた復元用として利用できます。 保存したJSONファイルを「バックアップから復元」から読み込むことで、日記・メモ・予定などのデータを引き継げます。 HTML書き出しは「読むため」、JSONバックアップは「戻すため」と考えると分かりやすいです。':'A JSON backup is intended for restoring your data, such as when changing devices or recovering from data loss. Load the saved JSON file using Restore from Backup to bring back entries, notes, schedules, and other data. Think of HTML export as a copy for reading and JSON backup as a copy for restoring.',
-'「でじ帖」を長期間使い続けるためには、オフラインアプリ特有の性質を理解し、適切な管理を行う必要があります。以下の5つのポイントを必ず守ってください。':'To use Dejicho safely over the long term, it is important to understand how offline apps work and manage your data carefully. Please keep the following five points in mind.',
-'本アプリは、Googleなどの外部サーバーにデータを保存しません。データはすべて、お使いのブラウザ内の「IndexedDB」という領域に隔離されて保存されています。これは高いプライバシーを保証する一方で、以下のような場合にデータが完全に消失するリスクを伴います。':'Dejicho does not store your data on external servers such as Google. Everything is kept in an area of your browser called IndexedDB. This helps protect your privacy, but it also means your data may be permanently lost in situations such as the following:',
-'ブラウザ閲覧履歴の「Cookieと他のサイトデータ」の削除を実行したとき。(要注意)':'If you clear “Cookies and other site data” in your browser settings. (Use caution.)','お使いのデバイスのストレージが極端に不足し、OSによってキャッシュが強制削除されたとき。':'If your device runs critically low on storage and the operating system forcibly clears cached data.','デバイスの紛失、水没、故障により、端末自体が操作不能になったとき。':'If your device is lost, damaged by water, or broken and can no longer be used.','言うまでもありませんが、設定に置かれている「全データ初期化」ボタンは禁断の果実です。紛失防止で4段階認証を設けていますが、取扱いに十分気をつけてください。':'The “Reset All Data” button in Settings should be treated with extreme care. It uses a four-step verification process to prevent accidental deletion, but please be cautious when using it.',
-'どちらの方法でも、バックアップファイル自体が端末の故障・紛失などで失われる可能性があります。大切な記録は、必要に応じてUSBメモリ、外付けストレージ、信頼できるクラウドストレージなど、別の場所にもコピーして保管してください。別の端末へ移行するときは、保存しておいたJSONバックアップを「データ復元」から読み込むことで、日記・メモ・予定などのデータを復元できます。':'With either method, the backup file itself could be lost if a device is damaged or misplaced. Consider keeping another copy of important records on a USB drive, external storage, or a trusted cloud service. To move to another device, load your saved JSON backup through Restore Data to recover your entries, notes, schedules, and other records.',
-'あなたのプライバシーを守る「パスコード」は、強力な暗号化の役割を果たしています。開発者であっても、あなたの端末内のパスコードを外部からリセットすることは物理的に不可能です。':'Your passcode helps protect your privacy through encryption. Even the developer cannot remotely reset the passcode stored on your device.',
-'もしパスコードを忘れてしまった場合、あらかじめ設定した「本人確認（合言葉）」が最後のパスとなります。 合言葉やヒントを設定する際は、「自分にとってずっと変わることのない事実」かつ「他人が推測しにくいもの」を選んでください。 また、パスコード自体を忘れないよう、物理的なノートやパスワード管理アプリに控えておくことを強く推奨します。':'If you forget your passcode, the identity-verification secret phrase you set in advance is your recovery option. Choose a phrase or hint based on something that will remain true for you but is difficult for others to guess. We also strongly recommend keeping your passcode in a physical notebook or password manager.',
-'ブラウザの技術は日々進化しています。現在は快適に動作していても、数年後のブラウザアップデートにより挙動が変わる可能性があります。':'Browser technology changes over time. Even if the app works well today, future browser updates may affect how it behaves.','常に最新バージョンのブラウザ（Chrome、Safari等）を使用してください。':'Always use the latest version of your browser, such as Chrome or Safari.','画像を多く保存する場合、ブラウザの保存容量制限に達することがあります。定期的に不要な画像を整理するか、端末のストレージに余裕を持たせてください。':'If you save many images, you may reach your browser’s storage limit. Regularly remove images you no longer need and make sure your device has enough free space.',
-'「でじ帖」を数年使い続け、数千件の日記や数ギガバイトに及ぶ写真データを保存した場合、オフラインアプリ特有の挙動が発生することがあります。':'After several years of use, you may have thousands of entries and several gigabytes of photos. At that scale, some behaviors specific to offline apps may become noticeable.',
-'ブラウザの保存領域（IndexedDB）には、端末の空き容量に応じた制限があります(一般的にデバイス本体の50%に相当する容量)。特に高画質な写真を毎日複数枚保存し続けると、数ヶ月から数年で上限に達する可能性があります。容量が一杯になると、新しい日記が保存できなくなる、あるいは古いデータから破損するリスクが生じます。':'Browser storage (IndexedDB) is limited according to the free space on your device (often up to around 50% of the device’s storage). If you save several high-resolution photos every day, you may reach the limit within months or years. Once storage is full, you may be unable to save new entries, and existing data may be at risk.',
-'日記の件数が膨大になると、起動時の読み込みや、統計グラフの生成、キーワード検索に時間がかかるようになります。これは、クラウドサーバーではなく、あなたのスマホやPCのパワーだけで全ての計算処理を行っているためです。':'With a very large number of entries, startup, chart generation, and keyword searches may take longer. This is because all processing is performed by your phone or computer rather than a cloud server.',
-'記録に残す写真は、そのままのサイズではなく、スクリーンショットやリサイズした軽量なものを添付することを推奨します。また、このアプリ内でも画像保存時に画質を0.7倍にリサイズする処理を行っています。':'For photos you want to keep, consider attaching smaller images or resized screenshots instead of the original full-size files. Dejicho also reduces image quality to 70% when saving photos.',
-'定期的に過去の日記を振り返り、重要度の低い添付画像を削除することで、ストレージの健康状態を保つことができます。':'Review older entries regularly and remove attached photos that are no longer important to help keep storage use under control.',
-'数年分のデータが溜まったら、一度「バックアップ」して外部デバイスなどに永久保存版として保管し、アプリ内を整理して「第2章」として新しく使い始めるのも、動作を軽快に保つための一つのテクニックです。':'After several years, consider creating a backup and keeping it as a permanent archive on an external device. You can then organize the app and start a fresh “Chapter Two” to help keep it running smoothly.',
-'ホーム画面にアイコンを追加し、アプリとして使える状態にしてください。':'Add an icon to your home screen so you can use Dejicho like an app.','ブラウザのタブから開くだけで済ませず、ホーム画面に追加したアイコンから起動する使い方を基本としてください。対応している環境では、アプリとしてインストールできます。':'Rather than opening Dejicho from a browser tab each time, launch it using the icon on your home screen. On supported devices, you can install it as an app.',
-'※表示位置や項目名は、ChromeやiOSのバージョンによって異なる場合があります。':'Note: The location and wording of these options may vary depending on your version of Chrome or iOS.','ホーム画面への追加は、日記データのバックアップや端末間の同期の代わりにはなりません。 でじ帖の記録は利用中の端末・ブラウザの保存領域に保管されるため、引き続き定期的なバックアップをおすすめします。':'Adding Dejicho to your home screen does not back up your diary or sync data between devices. Your records remain in the storage of the device and browser you use, so regular backups are still recommended.',
-'「でじ帖」をご利用いただくにあたり、以下のガイドラインを遵守してください。本アプリは、ユーザーと開発者の信頼関係に基づいた安全な空間を目指しています。':'Please follow the guidelines below when using Dejicho. The app aims to provide a safe space built on trust between users and the developer.',
-'本アプリ「でじ帖」を構成するプログラム、デザイン等の知的財産権は、開発者に帰属します。ユーザーは個人利用の範囲内で自由に本アプリを使用できますが、以下の行為を禁止します。':'The intellectual property rights to the code, design, and other components of Dejicho belong to the developer. You may use the app freely for personal purposes, but the following actions are prohibited:',
-'本アプリのプログラム（HTML/JS/CSS）を無断で改変し、自身のサービスとして再配布・販売すること。':'Modifying the app’s code (HTML/JS/CSS) without permission and redistributing or selling it as your own service.','「でじ帖」の名称を使用して、公式であるかのように誤認させる活動を行うこと。':'Using the name “Dejicho” in a way that could mislead people into believing your activity or service is official.',
-'「でじ帖」は、利便性とプライバシーを追求するために「オフライン完結型」を採用しています。そのため、以下の事項についてはユーザー自身の責任となります。':'Dejicho is designed to work offline to prioritize convenience and privacy. Users are therefore responsible for the following:',
-'端末の故障、ブラウザのキャッシュ削除、誤操作によるデータ消失。':'Data loss caused by device failure, clearing browser data, or accidental actions.','本人確認設定やパスコードの紛失により、データにアクセスできなくなった場合。':'Losing access to data because identity-verification details or the passcode have been lost.','端末が物理的に盗難され、内容が第三者に閲覧された場合。':'A device being physically stolen and its contents viewed by another person.',
-'開発者は、本アプリの使用によって生じた直接的、間接的な損害（精神的苦痛、情報の流出、金銭的損失など）について、一切の賠償責任を負わないものとします。':'The developer accepts no liability for direct or indirect damages arising from use of this app, including emotional distress, information disclosure, or financial loss.',
-'本アプリは、設計思想として「ユーザーのデータを収集しない」ことを掲げています。':'A core design principle of this app is that it does not collect users’ data.','日記の内容、写真、設定情報はすべてお使いのブラウザ内部にのみ保存され、外部サーバーへ送信されることはありません。':'Diary entries, photos, and settings are stored only in your browser and are not sent to external servers.','解析や広告のためのクッキーは使用していません。プライバシーを侵害する追跡は一切行われません。':'No cookies are used for analytics or advertising, and the app does not track you in ways that compromise your privacy.',
-'ver 3.5.15 © 2026 でじ帖プロジェクト':'Version 3.5.15 © 2026 Dejicho Project','Developed by northern maiko (北の舞妓さん)':'Developed by northern maiko',
-'テンプレートを選択':'Choose a Template','日常テンプレ':'Daily Journal','記録テンプレ':'Journal Entry','一言テンプレ':'Quick Note','勉強テンプレ':'Study','仕事テンプレ':'Work','作業テンプレ':'Tasks','体調テンプレ':'Well-being','運動テンプレ':'Exercise','食事テンプレ':'Meals','遊びテンプレ':'Leisure','推し活テンプレ':'Fandom','旅行テンプレ':'Travel','五感テンプレ':'Senses','愚痴テンプレ':'Vent','遺言テンプレ':'Legacy','テンプレ挿入':'Insert Template','オリジナルテンプレート作成':'Create Custom Template','オリジナルテンプレを作成':'Create a Custom Template','テンプレートを保存':'Save Template','編集をキャンセル':'Cancel Editing','添付は複数枚可能です':'You can attach multiple images','写真を選ぶ':'Choose Photos','予定を立てる':'Add an Event','日記を書く':'Write an Entry','日記一覧':'Diary Entries','タグ一覧':'Tags','記録を見る':'View Entry','メモを編集':'Edit Note','クイック操作':'Quick Actions','ここに予定を入力しましょう...':'Add your event details here...','ここに日記を入力しましょう...':'Start writing your entry here...','場所：':'Location:','時間：':'Time:','計画：':'Plan:','持ち物：':'What to bring:','備考：':'Notes:',
-'今日は':'Today','明日は':'Tomorrow','明後日は':'The day after tomorrow','1週間後に':'In one week','1ヶ月後に':'In one month','3ヶ月後に':'In three months','6ヶ月後に':'In six months','予定はありません':'No upcoming events','過去3日間の日記はありません':'No entries from the past three days','日連続更新中':'-day streak','あとで保存する':'Remind Me Later','自動保存の再接続のお願い':'Reconnect Automatic Backup','自動保存が2週間以上接続されていません。大切な思い出を守るためにここをタップして再接続してください。':'Automatic backup has been disconnected for more than two weeks. Tap here to reconnect and help protect your memories.','バックアップのお願い':'Backup Reminder','前回の保存から2週間以上経過しています。大切な思い出を守るためにここをタップして保存してください':'It has been more than two weeks since your last backup. Tap here to save your memories.',
-'パスコードを入力':'Enter your passcode','※アプリを保護しています':'Your app is protected','パスコードを忘れた場合':'Forgot your passcode?','本人確認':'Identity Verification','本人確認パスコードと合言葉を入力してください':'Enter your recovery passcode and secret phrase','確認':'Verify','記録を準備しています...':'Preparing your records...','保存':'Save','編集する':'Edit','削除':'Delete','キャンセル':'Cancel','決定':'Confirm','閉じる ×':'Close ×','戻る':'Back','新しい順':'Newest first','古い順':'Oldest first','最近見た順':'Recently viewed','◀ 前へ':'◀ Previous','次へ ▶':'Next ▶','日記を検索...':'Search entries...','月で絞り込む':'Filter by month','統計期間':'Statistics period','今月':'This month','過去1週間':'Past 7 days','過去1ヶ月間':'Past 30 days','過去100日間':'Past 100 days','すべての期間':'All time','まだメモはありません':'No notes yet','新規作成':'Create New','チェックリスト':'Checklist','項目を追加':'Add Item','タイトル':'Title','タイトル昇順':'Title (A–Z)'
-});
-// Extended English copy for the remaining guide text and interface labels.
-Object.assign(EN, {"今日はどんな1日だったかな？さっそく記録しよう！":"How was your day? Start capturing it here.","2026年3月16日":"March 16, 2026","2024年3月":"March 2024","📓 でじ帖 - Offline Diary とは":"📓 About Dejicho – Offline Diary","「でじ帖(でじちょう)」は、インターネット上の喧騒から切り離された、あなただけのために用意された":"Dejicho is a personal space, set apart from the noise of the online world, created just for you: an","「オフライン完結型ダイアリー」":"offline-first diary","です。 SNSで誰かの反応を気にしたり、クラウドサービスに個人データを預けたりすることに、ふと疲れを感じることはありませんか？":"Have you ever felt tired of worrying about reactions on social media or entrusting your personal data to cloud services?","本アプリは、そんな現代において、自分の思考と純粋に向き合える「静かな場所」を提供することを目指して開発されました。 単なる日記帳としての機能を超え、あなたの日常を記録し、自己理解を深めるためのパートナーとなることを意図しています。":"Dejicho was created to offer a quiet place where you can focus on your own thoughts in a noisy, always-connected world. More than a simple diary, it is designed to help you record everyday life and better understand yourself.","このアプリ名の由来は「デジタル」を意味する「でじ」と、手帳や記録帳を表す「帖」を組み合わせて作られています。 単なるメモアプリや作業ツールではなく、":"The name combines “deji,” short for “digital,” with “cho,” a Japanese word for a notebook or record book. It is meant to feel less like a utility or task manager and more like","“自分の日常や感情、思い出を静かに積み重ねていく記録帳”":"a personal journal where everyday moments, feelings, and memories quietly build up over time.","のような雰囲気を表した名前です。":"That is the feeling behind the name.","一般的な日記アプリの多くは、データを運営会社のサーバーに送信します。しかし「でじ帖」は、あなたが入力した一文字、添付した一枚の写真を、決して外へは出しません。 データはすべて、あなたがお使いのデバイスの内部（ブラウザの保存領域）にのみ、隔離保存されます。":"Many diary apps send your data to the company’s servers. Dejicho, by contrast, keeps what you write and the photos you attach in your own device’s browser storage.","この「手元にしかない」という不自由さこそが、「誰にも絶対に見られない」という安心感をつくり、あなたの最も素直な言葉を引き出す鍵となります。":"Keeping your records on your own device may be less convenient, but it can offer peace of mind and a space to write honestly, without worrying about who might see them.","( ※このように説明しておりますが、実際は開発者である私の技術力不足により外部接続のような開発を進めることができない、ということがオフラインである最大の理由となります。これによって利用者の皆様には少々不便な思いをお掛けしてしまう機能が一部存在しておりますが、何卒ご了承ください。)":"(A note from the developer: the main reason Dejicho is offline is that my current development skills do not yet allow me to build features that rely on external services. As a result, some features may be less convenient. Thank you for your understanding.)","私たちは、毎日たくさんの感情を抱いて生きています。しかし、その多くは時間の経過とともに霧散してしまいます。 「でじ帖」は、文章だけでなく「5段階の感情アイコン」や「写真」を組み合わせることで、その時の心の色彩を鮮明に保存します。":"We experience many emotions every day, but they can fade with time. Dejicho helps preserve how you felt by combining written entries with five mood levels and photos.","積み重ねた日々は「ヒートマップ」や「グラフ」として可視化され、数ヶ月後に振り返ったとき、自分でも気づかなかった心のバイオリズムやパターンなどを、客観的なデータとして発見できるはずです。":"Your entries are visualized in heatmaps and charts. When you look back months later, you may discover patterns in your moods and routines that you had not noticed before.","長く使い続けていただくために、デザインやゲーミフィケーションにもこだわりました。 あなたの今の気分にフィットする多彩な":"To make Dejicho enjoyable over the long term, care has gone into both its design and small game-like rewards. Choose from a range of","テーマデザイン(全12種類)":"12 themes","を用意しています。 また、連続更新カウント機能や特定のアクションを起こすことによって新しいカラーテーマが解放される仕組みも実装しているので、日記を書くモチベーションを高めることができます。 お気に入りの喫茶店でノートを広げるような感覚で、いつでもどこでも、自分だけの日記”帖”を開いてください。":"to suit your mood. Streaks and in-app achievements can unlock new color themes, giving you a little extra motivation to keep writing. Open your own journal whenever and wherever you like—like settling down with a notebook at your favorite café.","「でじ帖」は、単なる日記帳以上の体験を提供するために設計されています。主な4つの機能について、その詳細な活用方法を解説します。":"Dejicho is designed to offer more than a conventional diary. This guide explains how to make the most of its four main features.","画面右下の万年筆ボタン、またはカレンダーの各日付から日記を作成できます。 最大の特徴は、その日の気分を5段階のアイコンで選択できる点です。言葉にできないモヤモヤや、最高にハッピーな瞬間を直感的に記録してください。 テキストエリアでは文字数制限を気にせず、思いのままに綴ることができます。また、画像は複数枚の同時添付に対応しており、日常の風景を視覚的にも残せます。(ただし、お使いのデバイスによっては日記1枚につき大量の枚数の写真保存や数千文字を超える文字数などが原因で、本アプリ及びデバイスの動作が重くなる可能性があります。) 入力されたデータは、保存ボタンを押した瞬間にブラウザのIndexedDBという高速なデータベースに書き込まれます。":"Create an entry using the fountain-pen button in the bottom-right corner or by selecting a date on the calendar. You can choose from five mood icons to capture how you felt that day—from hard-to-explain feelings to your happiest moments. Write freely in the text area, with no character limit, and attach multiple photos to preserve scenes from everyday life. (However, storing many photos in a single entry or writing several thousand characters may slow down the app or your device, depending on your device.) When you tap Save, your entry is written to the browser’s IndexedDB database.","また、保存した日記は「日記」ページから振り返ることができます。アプリ内動作の高速化と一覧の見やすさを両立するため、日記は1ページにつき30件、タグは15件、ギャラリーは30件ずつ表示するページネーション形式を採用しています。さらに検索機能やその日の感情フィルターで日記を絞ることができるため、より詳しく過去の日記を検索することができます。":"You can revisit saved entries on the Diary page. To keep the app responsive and the lists easy to browse, entries are shown 30 per page, tags 15 per page, and gallery items 30 per page. Search and mood filters also make it easier to find a particular memory.","カレンダー画面では、過去の記録を振り返るだけでなく、未来の予定を「タスク」として登録できます。 予定がある日にはカレンダー上にドットが表示され、一目でスケジュールの密度が把握可能です。 過去の日記と未来の予定が一つの時間軸でつながることで、あなたの生活の全体像を可視化します。":"The Calendar is for looking back as well as planning ahead. Add future events as tasks, and a dot will appear on each date with a scheduled item. Bringing past entries and future plans together on one timeline helps you see the bigger picture of your life.","記録が蓄積されると、ホーム画面の「統計」タブが真価を発揮します。":"As you build up your entries, the Statistics section on the Home screen becomes more useful.","・感情ヒートマップ：":"• Mood heatmap:","100日間の記録頻度と感情の起伏が、タイルの色（5種類）で表現されます。どの時期に自分が活動的だったか、あるいは休息が必要だったかが視覚的に分かります。":"The colors of the tiles (five levels) show how often you made entries and how your mood changed over 100 days. You can see at a glance when you were more active and when you may have needed a break.","・感情推移グラフ：":"• Mood trend chart:","一定期間の気分の波をラインチャートで表示します。週単位、月単位でのメンタルの安定度を確認するセルフケアツールとして活用してください。":"A line chart shows how your mood has changed over a selected period. Use it as a self-reflection tool to review your emotional patterns week by week or month by month.","これらのデータは、すべて端末内でリアルタイムに計算・生成されており、プライバシーを保ったまま高度な分析が可能です。":"All of this data is calculated and generated on your device in real time, allowing you to explore your records while keeping them private.","設定画面の「テーマ変更」から、アプリ全体の雰囲気を一瞬で切り替えることができます。 気分転換の「夜空」、集中力を高めるシンプルな「ダーク」、明るくポップな「ゆめかわ」など、その時の気分や周囲の明るさに合わせて最適なUIを選択してください。 また、フォントサイズや表示の細部も、あなたが長く使い続けたいと思える心地よい空間になるよう調整されています。":"Use Theme in Settings to change the look and feel of the entire app. Choose Night Sky for a change of mood, the simple Dark theme to help you focus, or the bright and playful Dreamy theme. Pick the interface that suits your mood and surroundings. Font size and other display details can also be adjusted for comfortable long-term use.","「でじ帖」には、日記を書く・読むだけではなく、長期間にわたって記録を整理し、探し、振り返り、保存するための細かな機能が用意されています。 ここでは、通常の紹介では説明しきれていない便利な機能や、知っておくとより快適に使える仕組みをまとめます。":"Dejicho offers more than writing and reading diary entries. It includes tools to organize, search, revisit, and preserve your records over time. This section covers useful features that may not fit into a quick introduction.","日記が増えても目的の記録を見つけやすいよう、「日記」ページには検索機能が用意されています。 タイトルや本文だけでなく、登録したタグなども活用して、過去の記録を絞り込めます。 さらに、その日の気分によるフィルターにも対応しているため、「あのとき何を書いたか」だけでなく、 「どんな気分だった日に何を書いたか」という探し方もできます。":"The Diary page includes search tools to help you find a specific entry as your collection grows. Search by title or body text, and use tags to narrow down your results. You can also filter by mood, making it possible to search not only for what you wrote, but for what you wrote on a particular kind of day.","日記本文などに「#キーワード」と入力すると、表示されたハッシュタグをタップしてブラウザで検索できます。たとえば「#旅行」と書いておけば、「旅行」の検索結果をブラウザで開けます。":"Type a hashtag such as “#travel” in an entry. You can tap the displayed hashtag to search for it in your browser.","検索文字列は入力された表記をそのまま比較するだけではなく、検索用の正規化処理を通して扱われます。 そのため、ひらがな・カタカナの表記ゆれや英字の大文字・小文字などを意識しすぎずに検索できるよう工夫されています。":"Search terms are normalized before they are compared. This helps account for variations such as hiragana versus katakana and uppercase versus lowercase English letters.","日記には複数のタグを付けることができ、タグ一覧から特定のテーマだけをまとめて振り返れます。 例えば「学校」「旅行」「音楽」「勉強」など、自分なりの分類を作っておくと、 日付順だけでは見つけにくい記録をテーマ単位で読み返せます。 タグ一覧にも並び替え・ページ移動の仕組みがあり、記録量が増えても一覧が一度に膨大にならないよう設計されています。":"You can add multiple tags to an entry and use the Tags list to revisit entries by topic. Create your own categories—such as school, travel, music, or study—to find memories that may be hard to locate by date alone. The tag list can also be sorted and paginated, so it remains manageable as your collection grows.","記録が何百件、何千件と増えた場合でも、すべてを一画面に一度に表示しない仕組みを採用しています。 日記一覧とタグ一覧はページ単位で表示され、ギャラリーも別のページ単位で写真を表示します。 これにより、長期間使い続けた場合でも画面の情報量を抑え、目的のページへ移動しやすくしています。":"Even if you accumulate hundreds or thousands of records, Dejicho does not display them all on one screen. Diary entries and tags are split into pages, and the Gallery displays photos page by page. This keeps screens manageable and makes it easier to navigate a large collection.","一覧には並び替え機能もあり、新しい順・古い順などから目的に合った見方へ切り替えられます。":"Lists can also be sorted, including by newest or oldest, so you can choose the view that works best for you.","ギャラリーでは、日記に添付した写真を日記本文とは別に一覧で振り返れます。 新しい順・古い順に加えて「最近見た順」に切り替えられるため、 さっき見返した写真や、最近気になった思い出をもう一度探すときにも便利です。":"The Gallery lets you browse photos attached to your entries separately from the diary text. You can sort photos by newest, oldest, or recently viewed, making it easy to find an image or memory you looked at recently.","写真は拡大表示にも対応しており、拡大画面では前後の画像へ移動できます。 PC・スマートフォンのどちらでも写真を大きく確認しやすいように作られています。":"Photos can be enlarged, and you can move to the previous or next image while viewing them. The layout is designed to make photos easy to inspect on both computers and smartphones.","カレンダーから特定の日付を選んで、その日の日記を新規作成することもできます。 「今日は何を書こう」と思ったときだけでなく、特定の日付の記録を先に用意したい場合にも利用できます。":"Select a date on the Calendar to create an entry for that day. This is useful not only when you are deciding what to write today, but also when you want to prepare an entry for a specific date in advance.","「あとでもう一度読み返したい」「特に大切な記録として残しておきたい」という日記には、ブックマークを付けられます。 日記の閲覧画面にあるブックマークボタンから追加・解除でき、ブックマークした日記は専用の「ブックマーク」ページにまとめて表示されます。":"Bookmark entries you want to revisit or keep close. Add or remove a bookmark using the button on an entry’s reading screen. All bookmarked entries are collected on the dedicated Bookmarks page.","ブックマーク一覧では、日付順などの並び替えにも対応しているため、保存しておきたい記録が増えても目的の日記を探しやすくなっています。 ブックマークは日記そのものに紐づいて保存されるため、日記を編集してもブックマーク状態は維持されます。":"The Bookmarks list can be sorted by date, making it easier to find a saved entry as your collection grows. Bookmarks are linked to the entries themselves, so editing an entry does not remove its bookmarked status.","「メモ」は、日記とは分けて、ちょっとした文章や一時的に残しておきたい情報をすぐ保存できる独立した記録機能です。 ホーム画面のメモボタンから開くことができ、メモにはタイトルと本文を付けて保存できます。 メモ一覧では更新日時の新しいものから表示され、メモをタップすると閲覧画面で本文を読み返せます。":"Notes are separate from diary entries and are designed for saving quick thoughts or information you want to keep temporarily. Open Notes from the Home screen and save each note with a title and body. The list shows recently updated notes first; tap one to read it.","メモにはチェックリストも追加でき、項目ごとの完了状態を閲覧画面から切り替えられます。 本文中にURLを入力した場合は閲覧時にリンクとして扱われるため、参照先をすぐ開くこともできます。 作成できるメモは最大5個までで、不要になったメモは編集画面から削除できます。 日記とは別枠で管理されるため、「日記として残すほどではないが、今すぐ手元に置いておきたい情報」を記録する用途に向いています。":"You can add a checklist to a note and mark individual items as complete from the reading screen. URLs in the note body become clickable links. You can create up to five notes and delete any you no longer need from the editor. Because notes are managed separately from diary entries, they are ideal for information you want to keep handy without turning it into a diary entry.","グラフには表示期間や表示方法を切り替えるための機能もあり、 短期間の変化を細かく見る使い方と、長期間の傾向を見る使い方を切り替えられます。 ヒートマップの各日付を操作して、その日の記録を確認することもできます。":"Charts include controls for changing the time range and display. You can switch between examining short-term changes and looking at longer-term patterns. You can also select a date on the heatmap to view that day’s entry.","編集画面にはテンプレート機能があり、毎回ゼロから文章を考えなくても、 決まった形式の記録を書き始められます。 日常の記録、簡単なメモ、一言記録など、複数のテンプレートから選択して本文へ挿入できます。":"The editor includes templates, so you do not have to start from a blank page every time. Choose from formats for daily journaling, quick notes, short entries, and more, then insert the template into the entry body.","テンプレートは現在のカーソル位置を考慮して挿入されるため、 すでに書き始めた文章の途中へ追加したり、必要な場所から記録を続けたりできます。":"Templates are inserted at the current cursor position, so you can add one in the middle of text you have already written or continue your entry from exactly where you need it.","写真を添付するときは、画像プレビューで保存前の状態を確認できます。 不要な写真はプレビュー段階で取り除くこともできます。 また、保存時には画像をそのまま巨大なデータとして保持し続けないよう、リサイズ処理が行われます。":"When you attach photos, you can review them in a preview before saving and remove any you do not need. Images are resized when saved to avoid keeping unnecessarily large files.","写真を多用する場合でも、アプリ側で一定の軽量化を行うことで、 長期間の利用に伴うストレージ負荷を抑えることを意識した設計になっています。":"The app applies image optimization to help reduce storage use over time, even if you attach photos frequently.","保存した日記は閲覧画面で、日付・気分・本文・タグ・添付画像をまとめて確認できます。 本文中のURLなどは閲覧時にリンクとして扱えるようになっており、 記録の中に残しておいたWeb上の情報へアクセスしやすくしています。":"On an entry’s reading screen, you can review its date, mood, text, tags, and attached photos together. URLs in the text are displayed as links, making it easy to revisit web resources you saved in your records.","「日記をエクスポート」では、蓄積した":"Export Diary Entries lets you save","すべての日記":"all of your diary entries","を、アプリのデータそのものとは別に、 後からブラウザで読み返せるHTML形式としてひとつにまとめて保存できます。 自分の記録集として、いつでも読み返せる形で残せます。":"together in a single HTML file, separate from the app’s own data. You can open the file in a browser later and revisit your entries as a personal archive.","書き出されたHTMLは単体で開くことができ、日記ページと同じ仕組みの検索バー、 表記揺れに配慮した検索、日付による絞り込み、感情による絞り込みに対応しています。":"The exported HTML file works on its own. It includes a search bar similar to the one on the Diary page, along with normalized search, date filters, and mood filters.","このHTML書き出しは「復元用バックアップ」とは目的が異なります。 アプリへ戻すためのデータ保存には「バックアップ」を、 人が読み返すための保存版を作るには「日記をエクスポート」を使い分けてください。":"This HTML export is different from a backup used to restore the app. Use Backup to save data that you may want to import back into Dejicho, and Export Diary Entries to create a readable archive for yourself.","でじ帖のJSONバックアップには、":"Dejicho offers two types of JSON backup:","自動バックアップ（ファイル上書き）":"Automatic backup (overwrite the same file)","手動バックアップ（ファイル別途保存）":"Manual backup (save a separate file)","があります。 自動保存に対応している環境では、設定した":"In environments that support automatic saving, the configured file","を最新データへ自動更新でき、「今すぐ接続」から任意のタイミングで同期することもできます。 自動保存に対応していない環境や、上書きを利用できない状態では、「バックアップ」から新しいJSONファイルを保存してください。":"is updated with the latest data automatically. You can also sync it whenever you like by selecting Sync Now. If automatic saving or file overwriting is not supported, use Backup to save a new JSON file.","JSONバックアップは、機種変更時のデータ移行や、万一のデータ消失に備えた復元用として利用できます。 保存したJSONファイルを「バックアップから復元」から読み込むことで、日記・メモ・予定などのデータを引き継げます。 HTML書き出しは「読むため」、JSONバックアップは「戻すため」と考えると分かりやすいです。":"A JSON backup can be used to move your data to a new device or restore it if your data is lost. Load the saved JSON file using Restore from Backup to bring over entries, notes, events, and other data. Think of HTML export as “for reading” and JSON backup as “for restoring.”","自動保存が利用できない状態で、最後のバックアップから":"If automatic saving is unavailable and more than","経過すると、ホーム画面に「バックアップのお願い」が表示されます。 すぐに保存できない場合は「あとで保存する」を利用でき、その日は通知を抑えつつ、翌日以降はバックアップ状況に応じて再び確認できます。":"has passed since your last backup, a Backup Reminder appears on the Home screen. If you cannot save right away, choose Remind Me Later. The reminder is snoozed for the day and may appear again on a later day depending on your backup status.","アプリには起動時のパスコード保護があり、設定からパスコードを変更できます。 さらに本人確認用のパスコード・合言葉・ヒントを設定しておくことで、 パスコードを忘れた場合に備えた復旧手段を用意できます。":"The app can be protected by a passcode at startup, and you can change it in Settings. You can also configure a recovery passcode, a secret phrase, and a hint to prepare for the possibility of forgetting your main passcode.","一方、毎回の認証が不要だと感じる場合は、設定から起動時のパスコード画面をスキップする設定も選択できます。 これは利便性を優先するための機能なので、共有端末などでは利用環境をよく確認して設定してください。":"If you do not want to authenticate every time, you can choose to skip the startup passcode screen in Settings. This prioritizes convenience over security, so consider your environment carefully—especially on shared devices.","アプリ内の全データを消去する機能は、通常の削除とは区別されています。 現在のパスコード、設定した本人確認パスコード、さらに最終確認の入力を順番に求めることで、 誤操作による全記録の消去を防ぐ仕組みになっています。":"The option to erase all app data is separate from ordinary deletion. To help prevent accidental data loss, it asks for your current passcode, your recovery passcode, and a final confirmation in sequence.","この操作はバックアップとは完全に別物で、一度実行するとアプリ内の記録をまとめて消去するため、 実行前には必ず必要なバックアップが残っていることを確認してください。":"This action is not a backup. Once completed, it deletes all records stored in the app. Before proceeding, make sure you have a backup of anything you want to keep.","「でじ帖」には、使い続けるほど選択肢が増えていくテーマ解放システムがあります。 一定日数の連続記録、特定の気分の記録数、長文の日記、予定の登録数など、 アプリ内でさまざまな条件を達成すると新しいテーマが解放されます。":"Dejicho includes a theme-unlock system that gives you more options as you keep using the app. New themes become available when you meet certain milestones, such as maintaining a writing streak, recording particular moods, writing longer entries, or adding events.","つまり、テーマ変更は単なる色変更ではなく、「記録を続けた結果として新しいデザインが増える」 小さなコレクション要素としても機能しています。 解放されたテーマは設定画面から選択できます。":"Changing themes is therefore more than a simple color adjustment: it also adds a small collection element, with new designs earned by keeping up your records. Choose unlocked themes in Settings.","また、文字の表示設定も用意されているため、長時間使う場合は読みやすさを優先した設定に調整できます。":"Text display settings are also available, so you can prioritize readability during longer sessions.","ホームでは、保存した日記の状況や連続記録など、現在の利用状況をまとめて確認できます。 今日まだ日記を書いていない場合と、すでに今日の記録を残している場合で表示内容が変わるため、 「今日はまだ書いていない」ということにも気づきやすくなっています。":"The Home screen brings together an overview of your entries and your current writing streak. Its display changes depending on whether you have written an entry today, making it easier to notice when you have not yet recorded the day.","日記の保存、検索、タグ整理、統計の計算などは、基本的に利用している端末側で処理されます。 外部サービスに依存せず、インターネット接続がない環境でも記録を扱えることが、 「でじ帖」の大きな特徴です。":"Diary saving, searching, tag organization, and statistical calculations are handled primarily on your device. One of Dejicho’s key features is that you can work with your records without relying on external services or an internet connection.","その一方で、端末やブラウザの保存領域・性能の影響を直接受けるため、 「便利だから何も管理しなくてよいアプリ」ではありません。 大切な記録ほど定期的にバックアップを取り、写真や不要なデータを整理しながら使うことをおすすめします。":"At the same time, the app depends directly on your device’s storage and performance. It is not a “set it and forget it” service. Back up important records regularly, and keep your photos and other data organized.","「でじ帖」を長期間使い続けるためには、オフラインアプリ特有の性質を理解し、適切な管理を行う必要があります。以下の5つのポイントを必ず守ってください。":"To use Dejicho over the long term, it is important to understand how an offline app works and manage your data carefully. Please keep the following five points in mind.","本アプリは、Googleなどの外部サーバーにデータを保存しません。データはすべて、お使いのブラウザ内の「IndexedDB」という領域に隔離されて保存されています。これは高いプライバシーを保証する一方で、以下のような場合にデータが完全に消失するリスクを伴います。":"The app does not store your data on external servers such as Google. All data is kept in an area of your browser called IndexedDB. While this helps protect your privacy, it also means your data could be permanently lost in situations such as the following:","ブラウザ閲覧履歴の「Cookieと他のサイトデータ」の削除を実行したとき。(要注意)":"If you clear “Cookies and other site data” in your browser. (Take care!)","お使いのデバイスのストレージが極端に不足し、OSによってキャッシュが強制削除されたとき。":"If your device runs critically low on storage and the operating system forcibly clears cached data.","デバイスの紛失、水没、故障により、端末自体が操作不能になったとき。":"If your device is lost, damaged by water, or otherwise becomes unusable.","言うまでもありませんが、設定に置かれている「全データ初期化」ボタンは禁断の果実です。紛失防止で4段階認証を設けていますが、取扱いに十分気をつけてください。":"The “Reset All Data” button in Settings should be treated as a last resort. Although several confirmation steps are in place to prevent accidental use, please handle this option with great care.","の2つの方法があります。使える方法は端末・ブラウザによって異なります。":"These are the two available methods. Which one you can use depends on your device and browser.","初回設定で保存先のフォルダとJSONファイルを指定すると、":"During the initial setup, choose a destination folder and a JSON file. The app will then","へ最新のデータを自動的に上書きします。設定画面の「今すぐ接続」から、必要なときに手動で最新状態へ同期することもできます。自動保存が利用できる間は、手動の「バックアップ」は利用できません。":"and automatically overwrite it with the latest data. You can also sync manually at any time using Sync Now in Settings. While automatic saving is available, the manual Backup option is disabled.","保存先を選択する自動保存は利用できません。その代わり、設定の「バックアップ」から、その時点のデータを新しいJSONファイルとして保存できます。ホーム画面には、最後のバックアップから":"Automatic saving to a chosen destination is not available. Instead, use Backup in Settings to save your current data as a new JSON file. On the Home screen, a reminder appears when more than","自動保存が一時的に利用できない場合：":"If automatic saving is temporarily unavailable:","保存先へのアクセス権が失われた場合なども、自動保存が利用できない状態として扱われ、手動バックアップを利用できます。":"If access to the destination is lost, for example, automatic saving is treated as unavailable and you can use manual backup instead.","自動保存で使用する":"The file used for automatic saving","は、毎回新しいファイルを増やすのではなく、同じファイルを最新データで更新します。一方、手動の「バックアップ」は、その都度新しいJSONバックアップファイルを保存します。":"is updated with the latest data rather than creating a new file each time. Manual Backup, on the other hand, creates a new JSON backup file each time you use it.","どちらの方法でも、バックアップファイル自体が端末の故障・紛失などで失われる可能性があります。大切な記録は、必要に応じてUSBメモリ、外付けストレージ、信頼できるクラウドストレージなど、別の場所にもコピーして保管してください。別の端末へ移行するときは、保存しておいたJSONバックアップを「データ復元」から読み込むことで、日記・メモ・予定などのデータを復元できます。":"With either method, the backup file itself could be lost if the device is damaged or misplaced. Consider keeping an additional copy of important records on a USB drive, external storage, or a trusted cloud storage service. To move to another device, load your saved JSON backup using Restore Data to recover your entries, notes, events, and other data.","あなたのプライバシーを守る「パスコード」は、強力な暗号化の役割を果たしています。開発者であっても、あなたの端末内のパスコードを外部からリセットすることは物理的に不可能です。":"Your passcode helps protect your privacy by serving as part of the app’s encryption system. Even the developer cannot remotely reset the passcode stored on your device.","もしパスコードを忘れてしまった場合、あらかじめ設定した「本人確認（合言葉）」が最後のパスとなります。 合言葉やヒントを設定する際は、「自分にとってずっと変わることのない事実」かつ「他人が推測しにくいもの」を選んでください。 また、パスコード自体を忘れないよう、物理的なノートやパスワード管理アプリに控えておくことを強く推奨します。":"If you forget your passcode, the identity-verification secret phrase you set in advance may be your last way to regain access. Choose a phrase and hint based on something stable in your life but difficult for others to guess. We also strongly recommend keeping your passcode in a physical notebook or password manager.","ブラウザの技術は日々進化しています。現在は快適に動作していても、数年後のブラウザアップデートにより挙動が変わる可能性があります。":"Browser technology continues to evolve. Even if the app works well today, future browser updates may change how it behaves.","常に最新バージョンのブラウザ（Chrome、Safari等）を使用してください。":"Always use the latest version of your browser, such as Chrome or Safari.","新しい端末へ移行する際は、保存しておいた":"When moving to a new device, use the saved backup file.","を新しい端末で「バックアップから復元」から読み込むことで、これまでの記録を引き継ぐことができます。":"On the new device, choose Restore from Backup and load the file to transfer your existing records.","画像を多く保存する場合、ブラウザの保存容量制限に達することがあります。定期的に不要な画像を整理するか、端末のストレージに余裕を持たせてください。":"If you save many images, you may reach your browser’s storage limit. Remove images you no longer need regularly, and make sure your device has enough free storage.","「でじ帖」を数年使い続け、数千件の日記や数ギガバイトに及ぶ写真データを保存した場合、オフラインアプリ特有の挙動が発生することがあります。":"If you use Dejicho for several years and accumulate thousands of entries or several gigabytes of photos, you may notice some limitations typical of offline apps.","ブラウザの保存領域（IndexedDB）には、端末の空き容量に応じた制限があります(一般的にデバイス本体の50%に相当する容量)。特に高画質な写真を毎日複数枚保存し続けると、数ヶ月から数年で上限に達する可能性があります。容量が一杯になると、新しい日記が保存できなくなる、あるいは古いデータから破損するリスクが生じます。":"Browser storage (IndexedDB) is subject to limits based on the free space on your device (often up to around 50% of the device’s storage). If you keep saving several high-resolution photos every day, you may reach the limit within months or years. Once storage is full, you may be unable to save new entries, and existing data may be at risk.","日記の件数が膨大になると、起動時の読み込みや、統計グラフの生成、キーワード検索に時間がかかるようになります。これは、クラウドサーバーではなく、あなたのスマホやPCのパワーだけで全ての計算処理を行っているためです。":"With a very large number of entries, startup, chart generation, and keyword searches may take longer. This is because all processing is performed by your phone or computer rather than a cloud server.","記録に残す写真は、そのままのサイズではなく、スクリーンショットやリサイズした軽量なものを添付することを推奨します。また、このアプリ内でも画像保存時に画質を0.7倍にリサイズする処理を行っています。":"For photos you want to keep, consider attaching smaller images or resized screenshots instead of the original full-size files. Dejicho also reduces image quality to 70% when saving photos.","定期的に過去の日記を振り返り、重要度の低い添付画像を削除することで、ストレージの健康状態を保つことができます。":"Review older entries regularly and remove attached photos that are no longer important to help keep storage use under control.","数年分のデータが溜まったら、一度「バックアップ」して外部デバイスなどに永久保存版として保管し、アプリ内を整理して「第2章」として新しく使い始めるのも、動作を軽快に保つための一つのテクニックです。":"After several years, consider creating a backup and keeping it as a permanent archive on an external device. You can then organize the app and start a fresh “Chapter Two” to help keep it running smoothly.","ブラウザのタブから開くだけで済ませず、ホーム画面に追加したアイコンから起動する使い方を基本としてください。対応している環境では、アプリとしてインストールできます。":"Rather than opening Dejicho from a browser tab each time, launch it using the icon on your home screen. On supported devices, you can install it as an app.","1. Chromeででじ帖を開きます。":"1. Open Dejicho in Chrome.","2. 画面右上の「︙」（3つの点）をタップします。":"2. Tap the three-dot menu (︙) in the top-right corner.","3. メニューから「ホーム画面に追加」または「アプリをインストール」を選びます。":"3. Select “Add to Home screen” or “Install app” from the menu.","4. 表示された確認画面で「追加」または「インストール」をタップします。":"4. Tap “Add” or “Install” on the confirmation screen.","1. Safariででじ帖を開きます。":"1. Open Dejicho in Safari.","2. 画面下部（iPadでは画面上部の場合もあります）の共有ボタン（四角から上向き矢印）をタップします。":"2. Tap the Share button (a square with an upward arrow) at the bottom of the screen. On iPad, it may be at the top.","3. 共有メニューを上にスクロールし、「ホーム画面に追加」を選びます。":"3. Scroll up in the Share menu and select “Add to Home Screen.”","4. 表示名などを確認し、右上の「追加」をタップします。":"4. Review the app name and tap “Add” in the top-right corner.","2. メニューの共有アイコン、または「共有」をタップします。":"2. Tap the Share icon or “Share” in the menu.","3. 共有メニューから「ホーム画面に追加」を選び、画面の案内に従って追加します。":"3. Select “Add to Home Screen” from the Share menu and follow the on-screen instructions.","※表示位置や項目名は、ChromeやiOSのバージョンによって異なる場合があります。":"Note: The location and wording of these options may vary depending on your version of Chrome or iOS.","ホーム画面への追加は、日記データのバックアップや端末間の同期の代わりにはなりません。 でじ帖の記録は利用中の端末・ブラウザの保存領域に保管されるため、引き続き定期的なバックアップをおすすめします。":"Adding Dejicho to your home screen does not back up your diary or sync data between devices. Your records remain in the storage of the device and browser you use, so regular backups are still recommended.","「でじ帖」をご利用いただくにあたり、以下のガイドラインを遵守してください。本アプリは、ユーザーと開発者の信頼関係に基づいた安全な空間を目指しています。":"Please follow the guidelines below when using Dejicho. The app aims to provide a safe space built on trust between users and the developer.","本アプリ「でじ帖」を構成するプログラム、デザイン等の知的財産権は、開発者に帰属します。ユーザーは個人利用の範囲内で自由に本アプリを使用できますが、以下の行為を禁止します。":"The intellectual property rights to the code, design, and other components of Dejicho belong to the developer. You may use the app freely for personal purposes, but the following actions are prohibited:","本アプリのプログラム（HTML/JS/CSS）を無断で改変し、自身のサービスとして再配布・販売すること。":"Modifying the app’s code (HTML/JS/CSS) without permission and redistributing or selling it as your own service.","「でじ帖」の名称を使用して、公式であるかのように誤認させる活動を行うこと。":"Using the name “Dejicho” in a way that could mislead people into believing your activity or service is official.","「でじ帖」は、利便性とプライバシーを追求するために「オフライン完結型」を採用しています。そのため、以下の事項についてはユーザー自身の責任となります。":"Dejicho is designed to work offline to prioritize convenience and privacy. Users are therefore responsible for the following:","端末の故障、ブラウザのキャッシュ削除、誤操作によるデータ消失。":"Data loss caused by device failure, clearing browser data, or accidental actions.","本人確認設定やパスコードの紛失により、データにアクセスできなくなった場合。":"Losing access to data because identity-verification details or the passcode have been lost.","端末が物理的に盗難され、内容が第三者に閲覧された場合。":"A device being physically stolen and its contents viewed by another person.","開発者は、本アプリの使用によって生じた直接的、間接的な損害（精神的苦痛、情報の流出、金銭的損失など）について、一切の賠償責任を負わないものとします。":"The developer accepts no liability for direct or indirect damages arising from use of this app, including emotional distress, information disclosure, or financial loss.","本アプリは、設計思想として「ユーザーのデータを収集しない」ことを掲げています。":"A core design principle of this app is that it does not collect users’ data.","日記の内容、写真、設定情報はすべてお使いのブラウザ内部にのみ保存され、外部サーバーへ送信されることはありません。":"Diary entries, photos, and settings are stored only in your browser and are not sent to external servers.","解析や広告のためのクッキーは使用していません。プライバシーを侵害する追跡は一切行われません。":"No cookies are used for analytics or advertising, and the app does not track you in ways that compromise your privacy.","※アプリを保護しています":"Your app is protected","※初回起動です。お好きなパスコードを設定し、次回のログイン時までに忘れないようにしてください。":"First time here? Set a passcode and make sure you remember it for your next login.","パスコードを入力":"Enter your passcode","パスコードを忘れた場合":"Forgot your passcode?","本人確認パスコードと合言葉を入力してください":"Enter your recovery passcode and secret phrase","記録を準備しています...":"Preparing your records...","今日の記録が、明日の彩りになる。":"Today’s moments bring color to tomorrow.","最近の日記":"Recent Entries","過去の日記":"On This Day","感情ヒートマップ":"Mood Heatmap","今月":"This Month","過去1週間":"Past 7 Days","過去1ヶ月間":"Past 30 Days","過去100日間":"Past 100 Days","すべての期間":"All Time","の統計":"Statistics","投稿数:":"Entries:","件":"entries","0 件":"0 entries","0 件のブックマーク":"0 bookmarks","メモ 0 件":"0 notes","まだメモはありません":"No notes yet","新規作成":"Create New","0文字":"0 characters","0 文字":"0 characters","日記を検索...":"Search entries...","月で絞り込む":"Filter by month","新しい順":"Newest First","古い順":"Oldest First","タイトル昇順":"Title (A–Z)","最近見た順":"Recently Viewed","件数の多い順":"Most Used First","件数の少ない順":"Least Used First","◀ 前へ":"◀ Previous","次へ ▶":"Next ▶","テーマデザイン":"Theme","データ管理":"Data Management","データ自動保存":"Automatic Backup","今すぐ接続":"Sync Now","バックアップ":"Backup","今すぐ保存":"Save Now","JSONから復元":"Restore from JSON","データ復元":"Restore Data","エクスポート":"Export","データ書出し":"Export Data","全データ初期化":"Reset All Data","初期化する":"Reset","セキュリティ":"Security","パスコード変更":"Change Passcode","設定する":"Set Up","パスコード画面":"Passcode Screen","表示する":"Show","スキップする":"Skip","サポート":"Support","このアプリについて / 使い方ガイド":"About This App / User Guide","データ保護確認":"Data Protection","自動バックアップ":"Automatic Backup","未設定":"Not Configured","永続ストレージ":"Persistent Storage","有効化を確認中…":"Checking availability…","使用容量":"Storage Used","保存可能容量":"Available Storage","日常テンプレ":"Daily Journal","記録テンプレ":"Journal Entry","一言テンプレ":"Quick Note","勉強テンプレ":"Study","仕事テンプレ":"Work","作業テンプレ":"Tasks","体調テンプレ":"Well-being","運動テンプレ":"Exercise","食事テンプレ":"Meals","遊びテンプレ":"Leisure","推し活テンプレ":"Fandom","旅行テンプレ":"Travel","五感テンプレ":"Senses","愚痴テンプレ":"Vent","遺言テンプレ":"Legacy","テンプレートを選択":"Choose a Template","テンプレ挿入":"Insert Template","オリジナルテンプレート作成":"Create Custom Template","オリジナルテンプレを作成":"Create a Custom Template","テンプレートを保存":"Save Template","編集をキャンセル":"Cancel Editing","添付は複数枚可能です":"You can attach multiple images","写真を選ぶ":"Choose Photos","予定を立てる":"Add an Event","日記を書く":"Write an Entry","日記":"Diary","カレンダー":"Calendar","ギャラリー":"Gallery","タグ":"Tags","設定":"Settings","ホーム":"Home","メモ":"Notes","ブックマーク":"Bookmarks","戻る":"Back","保存":"Save","編集する":"Edit","削除":"Delete","キャンセル":"Cancel","決定":"Confirm","確認":"Verify","閉じる ×":"Close ×","チェックリスト":"Checklist","項目を追加":"Add Item","タイトル":"Title","日":"Sun","月":"Mon","火":"Tue","水":"Wed","木":"Thu","金":"Fri","土":"Sat","0 枚のギャラリー":"0 photos in Gallery","0 件のタグ":"0 tags"," ver 3.5.15 © 2026 でじ帖プロジェクト":" Version 3.5.15 © 2026 Dejicho Project"});
-Object.assign(EN, {"でじ帖 - Offline Diary":"Dejicho – Offline Diary","DEJICHO・OFFLINE DIARY":"DEJICHO · OFFLINE DIARY","northern maiko / 北の舞妓さん":"northern maiko","日本語":"Japanese","中文":"Chinese","1. 日記を「探す」ための検索・絞り込み":"1. Search and Filter Your Diary Entries","2. タグで記録を「分類」する":"2. Organize Entries with Tags","3. 日記・タグ・写真の「ページネーション」":"3. Paginate Entries, Tags, and Photos","4. 「最近見た順」で写真を振り返るギャラリー":"4. Revisit Photos in Recently Viewed Order","6. ブックマークで大切な日記をすぐ見つける":"6. Find Important Entries with Bookmarks","7. すぐに残したい情報を保存する「メモ」":"7. Save Quick Information with Notes","8. 統計画面は「記録量」と「気分」の両方を見る":"8. Track Both Entry Activity and Mood in Statistics","9. 日記作成を助ける「テンプレート」":"9. Use Templates to Help Write Entries","10. 写真は保存時に軽量化して容量を抑える":"10. Reduce Photo File Sizes When Saving","11. 閲覧画面から写真・本文をまとめて振り返る":"11. Review Photos and Entry Details Together","12. 日記をエクスポート":"12. Export Your Diary","13. JSONバックアップの使い分け":"13. Choose the Right JSON Backup Method","と":"and","14. バックアップ通知は「あとで保存する」にも対応":"14. Backup Reminders Include a “Remind Me Later” Option","2週間以上":"More than two weeks","15. パスコード・本人確認・起動時スキップ":"15. Passcodes, Identity Verification, and Startup Skip","16. 「全データ初期化」は意図しない削除を防ぐ多段階確認":"16. Multiple Confirmations Help Prevent Accidental Data Resets","17. 気分・連続記録・行動によって解放されるテーマ":"17. Unlock Themes Through Moods, Streaks, and Activity","18. 気分に合わせてテーマとフォントを変更":"18. Change Themes and Fonts to Match Your Mood","19. ホーム画面は「今日の記録」だけでなく継続状況も確認":"19. Check Today’s Entry and Your Progress on the Home Screen","20. オフライン完結だからこそ、処理も端末内で完結":"20. Offline by Design: Processing Stays on Your Device","1. データのバックアップと「消失」のリスク回避":"1. Back Up Your Data and Avoid Data Loss","【バックアップの仕組み】":"[How Backups Work]","でじ帖のバックアップには、":"Dejicho offers two backup methods:","自動バックアップ（同期）":"Automatic backup (sync)","手動バックアップ":"Manual backup","自動バックアップに対応している環境：":"Devices and browsers that support automatic backup:","自動バックアップに対応していない環境：":"Devices and browsers that do not support automatic backup:","経過すると「バックアップのお願い」が表示されます。":"have passed, a Backup Reminder will appear.","2. パスコードと本人確認設定の厳重管理":"2. Keep Your Passcode and Recovery Details Safe","3. 動作環境の維持とブラウザの互換性":"3. Maintain a Compatible Browser Environment","推奨環境：":"Recommended environment:","機種変更時の移行：":"Moving to a new device:","ストレージの空き容量：":"Available storage:","4. 長文・写真データの蓄積による「動作の重さ」と「容量制限」":"4. Performance and Storage Limits from Large Entries and Photo Collections","【ストレージ容量の壁】":"[Storage Limits]","【動作速度への影響】":"[Performance Impact]","【推奨する使用方法】":"[Recommended Practices]","写真の最適化：":"Optimize photos:","不要な写真の整理：":"Remove photos you no longer need:","書き出し機能の活用：":"Use the export feature:","5. ホーム画面に追加して使う（推奨）":"5. Add Dejicho to Your Home Screen (Recommended)","でじ帖を本来の使い勝手で利用するために、まず":"For the best Dejicho experience, start by","Safari（iPhone・iPad）":"Safari (iPhone and iPad)","Chrome（iPhone・iPad）":"Chrome (iPhone and iPad)","ご注意：":"Important:","1. 著作権と知的財産権の取り扱い":"1. Copyright and Intellectual Property","2. 自己責任の原則（重要）":"2. Use at Your Own Risk (Important)","データ消失への対応：":"Data loss:","パスワード管理：":"Passcode management:","物理的な盗難：":"Physical theft:","3. データの取り扱いとプライバシー方針":"3. Data Handling and Privacy","外部通信の不在：":"No external data transmission:","クッキー（Cookie）等の利用：":"Cookies and similar technologies:"});
-Object.assign(EN, {"Service Workerの更新確認を保留しました:":"Service Worker update check was deferred:","自動バックアップのアクセス権確認に失敗しました:":"Could not check automatic backup permissions:","自動バックアップが利用可能または同期中のため、手動バックアップは現在利用できません。":"Manual backup is unavailable while automatic backup is enabled or syncing.","現在のデータを新しいJSONバックアップとして保存します。":"Save your current data as a new JSON backup.","最新パスコード情報が不正です":"The latest passcode information is invalid.","対応していない暗号化認証情報です":"Unsupported encrypted authentication data.","バックアップから認証設定を復元します。 本人確認パスコードを入力してください。":"Restore authentication settings from the backup. Enter your recovery passcode.","認証情報の復元をキャンセルしました":"Authentication recovery was canceled."," 合言葉のヒント：${encryptedAuth.hint}":" Secret phrase hint: ${encryptedAuth.hint}"," 合言葉のヒント：設定されていません。":" Secret phrase hint: Not set.","本人確認の合言葉を入力してください。${backupHint}":"Enter your identity-verification secret phrase. ${backupHint}","認証情報が不完全です":"Authentication information is incomplete.","最新パスコード更新情報を復元できませんでした。バックアップ本体の認証情報を使用します。":"Could not restore the latest passcode update information. The authentication information in the backup will be used instead.","本人確認パスコードまたは合言葉が一致しないため、認証設定を復元できませんでした。":"Authentication settings could not be restored because the recovery passcode or secret phrase did not match.","既存の本人確認設定を安全にバックアップへ保存するため、本人確認パスコードを一度入力してください。 この入力自体は保存されません。":"To securely include your existing recovery settings in the backup, enter your recovery passcode once. The passcode you enter here will not be saved.","本人確認の合言葉を入力してください。":"Enter your identity-verification secret phrase.","未設定":"Not configured","再接続待機中":"Waiting to reconnect","再接続が必要です":"Reconnection required","最新":"Latest","設定済み":"Configured","このブラウザでは自動バックアップ用のフォルダ選択機能に対応していません。ChromeまたはEdgeの最新版でご利用ください。":"This browser does not support folder selection for automatic backups. Please use the latest version of Chrome or Edge.","バックアップフォルダへのアクセスが許可されませんでした。":"Access to the backup folder was not granted.","バックアップJSONファイルへのアクセスが許可されませんでした。":"Access to the backup JSON file was not granted.","自動バックアップ保存先の設定に失敗しました:":"Could not configure the automatic backup destination:","バックアップ保存先への接続に失敗しました。「今すぐ接続」からもう一度お試しください。":"Could not connect to the backup destination. Please try again using Sync Now.","バックアップ保存先へのアクセスが許可されていません":"Access to the backup destination has not been granted.","別の端末でも自動バックアップを復元できるように暗号化方式を更新します。初期設定時の本人確認パスコードを入力してください。":"The encryption method will be updated so automatic backups can also be restored on another device. Enter the recovery passcode you set during initial setup.","本人確認パスコードが一致しないため、バックアップ方式の更新を中止しました。":"The backup method was not updated because the recovery passcode did not match.","自動バックアップの同期に失敗しました:":"Automatic backup sync failed:","自動バックアップの保存先がまだ設定されていません。 ホーム画面の「データ保存先を決定」から設定してください。":"The automatic backup destination has not been set up yet. Choose “Set Data Destination” on the Home screen.","バックアップを最新の状態に更新しました。":"The backup has been updated.","バックアップの更新に失敗しました。保存先へのアクセス許可が必要です。":"Could not update the backup. Permission to access the destination is required.","でじ帖 JSONバックアップ":"Dejicho JSON Backup","JSONバックアップ選択に失敗しました:":"Could not select the JSON backup:","バックアップファイルを選択できませんでした。":"Could not select the backup file.","このバックアップを作成したときに設定されていた「本人確認パスコード」を入力してください。":"Enter the recovery passcode that was set when this backup was created.","バックアップの復号に失敗しました:":"Could not decrypt the backup:","本人確認パスコードが違うか、バックアップファイルが破損しています。データは変更されていません。":"The recovery passcode is incorrect or the backup file is damaged. Your data has not been changed.","自動バックアップの復号に失敗しました:":"Could not decrypt the automatic backup:","この自動バックアップは別のブラウザ環境で作成されたか、復号鍵が見つかりません。データは変更されていません。":"This automatic backup was created in a different browser environment, or its decryption key could not be found. Your data has not been changed.","バックアップ形式が正しくありません":"The backup file format is invalid.","JSONバックアップの復元に成功しました 現在のでじ帖データはバックアップの内容に置き換わります。":"The JSON backup was restored successfully. Your current Dejicho data will be replaced with the contents of the backup.","JSONバックアップの復元に失敗しました:":"Could not restore the JSON backup:","バックアップを復元できませんでした。正しいでじ帖のJSONファイルを選択してください。":"The backup could not be restored. Please select a valid Dejicho JSON file.","復元データの保存に失敗しました":"Could not save the restored data.","復元処理が中断されました。既存データは維持されています。":"The restore process was interrupted. Your existing data has been preserved.","永続ストレージの要求に失敗しました:":"Could not request persistent storage:","永続ストレージの再要求に失敗しました:":"Could not request persistent storage again:","ストレージ保護状態の確認に失敗しました:":"Could not check storage protection status:","保存データの容量計測に失敗しました":"Could not measure stored data size.","保存データの容量計測が中断されました":"The stored data size check was interrupted.","保存済みデータ容量の更新に失敗しました:":"Could not update the stored data size:","確認できません":"Unavailable","有効":"Enabled","未確認":"Not checked","ストレージ保護状態の表示に失敗しました:":"Could not display storage protection status:","ブラウザの保存領域が90%以上使用されています。":"More than 90% of your browser storage is in use.","設定ページのデータ保護状態を確認してください。":"Check the data protection status on the Settings page.","ストレージ容量の確認に失敗しました:":"Could not check storage capacity:","全データ初期化中のため、データベースへの再接続を停止しています。":"Database reconnection is paused because all data is being reset.","IndexedDBの初期化に失敗しました":"Could not initialize IndexedDB.","このブラウザでは安全な認証機能を利用できません。HTTPS環境の最新版ブラウザで開いてください。":"Secure authentication is not available in this browser. Please open the app in a current browser over HTTPS.","認証情報の検証に失敗しました:":"Could not verify authentication information:","暗号鍵の読み込みに失敗しました":"Could not load the encryption key.","暗号鍵の保護情報が見つかりません":"Encryption key protection information was not found.","連結された暗号鍵の保護情報が見つかりません":"Linked encryption key protection information was not found.","暗号鍵の保存に失敗しました":"Could not save the encryption key.","暗号鍵の保存が中断されました":"Saving the encryption key was interrupted.","バックアップ鍵の保存に失敗しました":"Could not save the backup key.","バックアップ鍵の保存が中断されました":"Saving the backup key was interrupted.","バックアップ鍵の読み込みに失敗しました":"Could not load the backup key.","バックアップ用の暗号鍵が見つかりません。本人確認設定から再設定してください。":"The backup encryption key was not found. Please configure it again under Identity Verification.","既存データの読み込みに失敗しました":"Could not load existing data.","既存データの暗号鍵が見つからないため、安全な移行を中止しました。データは変更していません。":"The secure migration was canceled because the encryption key for existing data could not be found. Your data has not been changed.","暗号鍵の安全な移行に失敗しました":"Could not securely migrate the encryption key.","暗号鍵の移行が中断されました":"Encryption key migration was interrupted.","保存済みの起動用鍵ラップを復元できないため、端末内鍵から安全に再構成します。":"The saved startup-key wrapper could not be restored, so it will be safely rebuilt using the key stored on this device.","暗号鍵を復元できませんでした。パスコードと暗号鍵の保護情報が一致しません。":"The encryption key could not be restored. The passcode does not match the key protection information.","暗号鍵の連結情報が不完全です":"The linked encryption key information is incomplete.","端末内の暗号鍵が見つかりません。起動時パスコードを一時的に有効にして認証してください。":"The encryption key on this device could not be found. Temporarily enable the startup passcode and authenticate.","本人確認用の暗号鍵情報がありません。":"Recovery encryption key information is missing.","暗号鍵がまだ読み込まれていません":"The encryption key has not been loaded yet.","暗号鍵が認証後に読み込まれていません":"The encryption key was not loaded after authentication.","自動暗号化キーが未設定です":"The automatic encryption key has not been configured.","自動バックアップの共通暗号鍵が未設定です。本人確認設定を完了してから自動バックアップを利用してください。":"The shared encryption key for automatic backups is not configured. Complete Identity Verification before using automatic backup.","全データ初期化中のため、データの保存を停止しています。":"Saving is paused because all data is being reset.","編集中のデータは「保存」を押すまでデータベースへ書き込みません。":"Changes made in the editor are not written to the database until you tap Save.","既存データとの比較を省略しました:":"Comparison with existing data was skipped:","テーマ解放設定の保存を次回のデータ変更まで延期します:":"Saving theme-unlock settings has been deferred until the next data change:","保存に失敗しました":"Could not save.","保存処理が中断されました":"The save operation was interrupted.","削除対象のサイズ取得に失敗しました":"Could not determine the size of the item to be deleted.","削除対象のサイズ取得が中断されました":"The size check for the item to be deleted was interrupted.","削除対象の確認に失敗しました":"Could not verify the item to be deleted.","削除対象のデータが見つかりません。画面を更新して、もう一度お試しください。":"The data to delete could not be found. Refresh the page and try again.","データの削除に失敗しました":"Could not delete the data.","データの削除処理が中断されました":"The deletion process was interrupted.","削除結果の確認に失敗しました":"Could not verify the deletion result.","削除結果の確認が中断されました":"Verification of the deletion result was interrupted.","削除後もデータが残っています。画面を更新して、もう一度お試しください。":"Some data remains after deletion. Refresh the page and try again.","削除サイズ差分と残存データ合計に差異があるため、残存データの再計測値を採用しました。":"The recalculated remaining data size was used because it differed from the expected deletion amount.","削除後の容量表示を更新できませんでした:":"Could not update the storage display after deletion:","データの読み込みに失敗しました":"Could not load the data.","データの読み込みが中断されました":"Loading the data was interrupted.","誕生日":"Birthday","IndexedDBを開けませんでした。データベースは自動削除していません。":"Could not open IndexedDB. The database has not been deleted automatically.","初期パスコード設定":"Set Your Initial Passcode","※お好きなパスコードを設定してください":"Please choose a passcode.","まずパスコードを設定してください。":"Please set a passcode first.","パスコードが一致しません。":"The passcodes do not match.","認証処理に失敗しました。":"Authentication failed.","ヒント: ${config.customRecoveryHint}":"Hint: ${config.customRecoveryHint}","ヒントは設定されていません。":"No hint has been set.","本人確認設定が完了していません。":"Identity verification has not been set up.","本人確認が完了しました。新しいパスコードを入力してください。":"Identity verification is complete. Enter your new passcode.","パスコードを更新しました。":"Your passcode has been updated.","パスコードの更新に失敗しました。":"Could not update your passcode.","入力内容が登録されている情報と一致しません。":"The information you entered does not match the registered details.","作成中の内容は保存されていません。作成を取り消して内容を破棄しますか？":"Your new entry has not been saved. Cancel creation and discard it?","編集内容が保存されていません。変更を破棄して編集を終了しますか？":"Your changes have not been saved. Discard them and exit the editor?","作成中の内容が保存されていません。この画面を離れると作成中の内容は失われます。移動しますか？":"Your new entry has not been saved. If you leave this screen, it will be lost. Do you want to continue?","編集内容が保存されていません。この画面を離れると変更内容は失われます。移動しますか？":"Your changes have not been saved. If you leave this screen, they will be lost. Do you want to continue?","日記一覧":"Diary Entries","タグ一覧":"Tag List","メモを編集":"Edit Note","記録を見る":"View Entry","${countMemoText(content.innerHTML)}文字":"${countMemoText(content.innerHTML)} characters","${count} 文字":"${count} characters","ここに予定を入力しましょう...":"Add your event details here...","ここに日記を入力しましょう...":"Start writing your entry here...","タイトル":"Title","<div>場所：</div><div>時間：</div><div>計画：</div><div>持ち物：</div><div>備考：</div>":"<div>Location:</div><div>Time:</div><div>Plan:</div><div>What to bring:</div><div>Notes:</div>","あとで保存する":"Remind Me Later","自動保存の再接続のお願い":"Reconnect Automatic Backup","自動保存が2週間以上接続されていません。大切な思い出を守るためにここをタップして再接続してください。":"Automatic backup has been disconnected for more than two weeks. Tap here to reconnect and help protect your memories.","バックアップのお願い":"Backup Reminder","前回の保存から2週間以上経過しています。大切な思い出を守るためにここをタップして保存してください":"It has been more than two weeks since your last backup. Tap here to save your memories.","今日は":"Today","明日は":"Tomorrow","明後日は":"The day after tomorrow","1週間後に":"In one week","1ヶ月後に":"In one month","3ヶ月後に":"In three months","6ヶ月後に":"In six months","万全の準備を整えましょう！":"Get everything ready!","もちろん準備万端だよね...？":"You’re all set, right...?","最高の1日になりますように！":"Hope you have a wonderful day!","通知があってよかったね！":"Good thing you got a reminder!","予定があるっていいね👍️":"It’s nice to have plans 👍️","君の予定って面白いよね🤭":"Your plans are pretty interesting 🤭","僕も参加したいな！🫣":"I wish I could join you! 🫣","ここをタップして予定を確認しよう！":"Tap here to check your plans!","カウントダウン刻む？":"Shall we start a countdown?","通知を送る仕事も疲れるのよ...🥱":"Sending reminders is hard work too... 🥱","🫥(一言メッセージサボり中...)":"🫥 (Taking a break from one-liners...)","↑この予定って具体的に何をするの？👀":"↑ What exactly are you planning to do? 👀","君、けっこうマメだねぇ🤔":"You’re pretty organized 🤔","いつだってゆるく生きていこう👊":"Take it easy, whenever you can 👊","でじ帖って使いやすい？🤨":"Is Dejicho easy to use? 🤨","いつもお疲れ様だよ🐣":"Thanks for all your hard work 🐣","1ヶ月連続で日記書いたらご褒美あるらしいよ...🤫":"I heard there’s a reward for writing every day for a month... 🤫","ヒートマップ全部埋めたらご褒美あるらしいよ...🤫":"I heard there’s a reward for filling in the whole heatmap... 🤫","予定に「誕生日」を設定したら何かが起こるかもよ...🤫":"Something might happen if you add “Birthday” to your plans... 🤫","👁️ 👁️(君の動向を把握中...)":"👁️ 👁️ (Keeping an eye on what you’re up to...)","ずっと君を監視しているよ🥺":"I’m always watching you 🥺","いってらっしゃい！🫡":"Have a good one! 🫡","もしかして、忘れてた？😏":"Did you maybe forget? 😏","健闘を祈る！🫡":"Good luck! 🫡","予定管理はバッチリだね！":"You’ve got your schedule under control!","僕も予定の通知を頑張るから、君も頑張って！😇":"I’ll do my best to remind you, so you do your best too! 😇","加油〜！🔥":"You’ve got this! 🔥","君、また会ったね！😉":"There you are again! 😉","テーマデザインは12種類あるんだよ！":"There are 12 themes to choose from!","たまには長文日記も書いてみない？":"Why not try writing a longer entry sometime?","テンプレは15種類あるんだよ！":"There are 15 templates available!","本人確認パスコードって覚えてるよね？？":"You remember your recovery passcode, right??","↑そんなに大事な予定なのかい？👀":"↑ Is that an important event? 👀","でじ帖って神アプリだよね！":"Dejicho is a pretty great app, right?","100日連続で日記書いたらご褒美あるらしいよ...":"I heard there’s a reward for writing for 100 days in a row...","予定たくさん立てるとご褒美もらえるらしいよ...":"I heard you can earn a reward by adding lots of events...","今日も生存確認っと...。":"Just checking that you’re still here today...","はいはいおつかれ〜👋":"Alright, alright—good work today! 👋","すっぽかし注意！":"Don’t forget your plans!","通知してくれる僕に感謝してほしいね😕":"You should be grateful I remind you 😕","うへへ、おつ〜🤗":"Hehe, nice work! 🤗","おっ、この予定キマってるね😎":"Oh, that plan looks awesome 😎","大丈夫だ。自信持っていけぇ🌝":"You’ve got this. Believe in yourself 🌝","✌切り替えピースでいこう✌":"✌ Turn the page and keep smiling ✌","無理しすぎないでね🤒":"Don’t push yourself too hard 🤒","へぇ、僕を置いていくんだ...。👀":"Oh, so you’re leaving me behind...? 👀","実は、スマホよりパソコンの方がでじ帖使いやすいの...🥺":"Actually, Dejicho is easier to use on a computer than on a phone... 🥺","なんだ、この予定は楽勝だね！😀":"This plan should be a piece of cake! 😀","↑あ、なるほどね😅":"↑ Oh, I see 😅","相変わらず変な予定だねぇ😌":"Your plans are as quirky as ever 😌","人生は急勾配のロングマラソンだよ🏃":"Life is a long-distance run with plenty of steep hills 🏃","一日一善を心がけてみよう！":"Try doing one good deed a day!","北の舞妓さんの他のアプリ使ってみてね！":"Why not try some of northern maiko’s other apps?","でじ帖は気に入っていただけましたか？":"Are you enjoying Dejicho?","充実してるねぇ......":"Looks like you’ve had a full day...","でじ帖は80万文字ものコードで作られているんだ！🔥":"Dejicho is built with around 800,000 characters of code! 🔥","コード1.5万行超のアツさを感じられているかな？🔥":"Can you feel the passion in its 15,000+ lines of code? 🔥","体調管理しっかりしてね〜🤧":"Take good care of yourself 🤧","でじ帖は僕以外には誰にも日記見られないんだよ！👀":"No one but you can see your diary in Dejicho! 👀","いつもでじ帖をつかってくれてありがとう✨️":"Thanks for using Dejicho! ✨️","テリマカシ！この予定楽しそうだね！😀":"Terima kasih! That plan looks fun! 😀","てめぇ、ピザけんな！！！🍕🤐":"Hey, don’t mess with my pizza!!! 🍕🤐","<p>過去3日間の日記はありません</p>":"<p>No entries from the past three days</p>","<p>予定はありません</p>":"<p>No upcoming events</p>","<p>まだ日記が保存されていません</p>":"<p>No diary entries have been saved yet</p>","<p>まだブックマークが追加されていません</p>":"<p>No bookmarks have been added yet</p>","<p>まだ写真が保存されていません</p>":"<p>No photos have been saved yet</p>","[日記]":"[Diary]","[予定]":"[Event]","日記を書く":"Write an Entry","予定を立てる":"Add an Event","ブックマークを解除":"Remove Bookmark","ブックマークに追加":"Add Bookmark","日付で絞り込む":"Filter by date","日記の検索と絞り込み":"Search and filter diary entries","無題":"Untitled","いちにち日記":"Daily Journal","この日記をHTML形式で書き出しました。":"This diary entry has been exported as an HTML file.","すべての日記":"All Diary Entries","日記の写真 ":"Diary photo "});
-const attrMap = {'placeholder':{'日記を検索...':'Search entries...','タイトル':'Title'},'aria-label':{'戻る':'Back','メモ':'Notes','ブックマーク':'Bookmarks','クイック操作':'Quick actions','この日記をHTMLとして書き出す':'Export this entry as HTML','ブックマークに追加':'Add bookmark','統計期間':'Statistics period','月で絞り込む':'Filter by month','ここに日記を入力しましょう...':'Start writing your entry here...','ここに予定を入力しましょう...':'Add your event details here...'},'title':{'戻る':'Back','メモ':'Notes','ブックマーク':'Bookmarks','この日記をHTMLとして書き出す':'Export this entry as HTML','ブックマークに追加':'Add bookmark'}};
-let active=false, observer=null;
-function translateTextNode(node){const raw=node.nodeValue;const trimmed=raw.trim();if(!trimmed)return;let dynamic=trimmed.replace(/^(\d+)\s*文字$/, '$1 characters').replace(/^(\d+)\s*件の日記$/, '$1 diary entries').replace(/^(\d+)\s*件のブックマーク$/, '$1 bookmarks').replace(/^(\d+)\s*件のタグ$/, '$1 tags').replace(/^(\d+)\s*枚のギャラリー$/, '$1 photos in Gallery').replace(/^(\d+)\s*日連続更新中$/, '$1-day streak');if(dynamic!==trimmed){const start=raw.indexOf(trimmed);node.nodeValue=raw.slice(0,start)+dynamic+raw.slice(start+trimmed.length);return;} if(EN[trimmed]){const start=raw.indexOf(trimmed);node.nodeValue=raw.slice(0,start)+EN[trimmed]+raw.slice(start+trimmed.length);}}
-function translateElement(root){const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=walker.nextNode()))translateTextNode(n);const els=(root.nodeType===1?[root]:[]).concat(Array.from(root.querySelectorAll?root.querySelectorAll('*'):[]));for(const el of els){for(const a of ['placeholder','aria-label','title']){const v=el.getAttribute&&el.getAttribute(a);if(v&&attrMap[a]&&attrMap[a][v])el.setAttribute(a,attrMap[a][v]);}}}
-function setEnglish(on){active=on;document.documentElement.lang=on?'en':'ja';document.title=on?'Dejicho – Offline Diary':'でじ帖 - Offline Diary';if(on){translateElement(document.body);if(!observer){observer=new MutationObserver(records=>{if(!active)return;for(const r of records){for(const n of r.addedNodes){if(n.nodeType===1||n.nodeType===3)translateElement(n.nodeType===3?n.parentElement:n);}}});observer.observe(document.body,{childList:true,subtree:true});}}else{if(observer){observer.disconnect();observer=null;}location.reload();}}
-const originalAlert=window.alert, originalConfirm=window.confirm, originalPrompt=window.prompt;
-function dialogText(v){if(!active||typeof v!=='string')return v;return EN[v]||v;}
-window.alert=function(v){return originalAlert.call(window,dialogText(v));};
-window.confirm=function(v){return originalConfirm.call(window,dialogText(v));};
-window.prompt=function(v,d){return originalPrompt.call(window,dialogText(v),d);};
-const sel=document.getElementById('language-select');if(sel){sel.addEventListener('change',()=>{const v=sel.value;try{localStorage.setItem('dejicho-language',v);}catch(e){}if(v==='en')setEnglish(true);else if(v==='ja')setEnglish(false);else {alert('This language has not been translated yet.');sel.value='en';}});try{const saved=localStorage.getItem('dejicho-language');if(saved&&Array.from(sel.options).some(o=>o.value===saved))sel.value=saved;if(saved==='en')document.addEventListener('DOMContentLoaded',()=>setEnglish(true),{once:true});}catch(e){}}
-})();
-</script>
-<script id="dejicho-background-resume-v2">
-/*
- * Android background recovery for でじ帖.
- * A web page cannot keep Android from discarding its process. This script
- * checkpoints the active view and unsaved editor DOM to tab-scoped storage.
- */
-(function installBackgroundResumeSafeguard() {
-  'use strict';
-  const KEY = 'dejicho_background_resume_v2';
-  const SECRET_SELECTOR = 'input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]';
-  const MAIN_TABS = ['home', 'diaries', 'calendar', 'gallery', 'tags', 'settings'];
-  let timer = 0;
-  let restoring = false;
-  let lastEditor = null;
+<!-- でじ帖：スマートフォン／ブラウザの戻る操作による誤終了を防止 -->
+<script id="dejicho-back-navigation-guard">
+(function installDejichoBackNavigationGuard() {
+    'use strict';
 
-  // Remember which record/editor was open so reopening an existing record does
-  // not accidentally turn its restored draft into a new record.
-  function wrapEditor(name, kind) {
-    const original = window[name];
-    if (typeof original !== 'function' || original.__resumeWrapped) return;
-    const wrapped = function (...args) {
-      lastEditor = kind === 'diary'
-        ? { kind, type: args[0] || 'diary', id: args.length > 1 ? args[1] : null }
-        : { kind, id: args.length ? args[0] : null };
-      return original.apply(this, args);
-    };
-    wrapped.__resumeWrapped = true;
-    window[name] = wrapped;
-  }
-  wrapEditor('openEditor', 'diary');
-  wrapEditor('openMemoEditor', 'memo');
+    // ブラウザ／Androidの「戻る」で、起動元のページへ戻ってしまうことを
+    // できるだけ防ぐため、同一URLの履歴エントリーを多めに確保する。
+    // アプリ内のタブ・画面切替処理には干渉しない。
+    if (!window.history || typeof window.history.pushState !== 'function') return;
 
-  function safeStore(state) {
-    try { sessionStorage.setItem(KEY, JSON.stringify(state)); return true; }
-    catch (e) { console.warn('でじ帖の一時状態を保存できませんでした:', e); return false; }
-  }
-  function getFieldKey(el) {
-    if (el.id) return '#' + (window.CSS && CSS.escape ? CSS.escape(el.id) : el.id.replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
-    return null;
-  }
-  function collect() {
-    const active = document.querySelector('.view.active');
-    const fields = [];
-    document.querySelectorAll('input, textarea, select, [contenteditable="true"]').forEach(el => {
-      if (el.matches(SECRET_SELECTOR) || el.disabled || el.type === 'file') return;
-      if (el.closest('[data-no-resume], #password-screen, #auth-screen')) return;
-      const key = getFieldKey(el);
-      if (!key) return;
-      const item = { key };
-      if (el.isContentEditable) item.html = el.innerHTML;
-      else if (el.type === 'checkbox' || el.type === 'radio') item.checked = !!el.checked;
-      else item.value = el.value;
-      fields.push(item);
-    });
-    const ui = [];
-    document.querySelectorAll('.view, .tab-item, #diary-only-fields, #diary-only-footer, #schedule-format-toolbar, #memo-checklist-panel, #memo-checklist-toggle').forEach((el, i) => {
-      if (!el.id && !el.classList.contains('tab-item')) return;
-      ui.push({ id: el.id || null, tabIndex: el.classList.contains('tab-item') ? i : null,
-        classes: el.className && typeof el.className === 'string' ? el.className : '',
-        style: el.getAttribute('style') });
-    });
-    return {
-      version: 2, savedAt: Date.now(), viewId: active ? active.id : 'view-home',
-      editor: lastEditor, scrollX: window.scrollX || 0, scrollY: window.scrollY || 0,
-      fields, ui
-    };
-  }
-  function checkpoint() {
-    if (restoring) return;
-    safeStore(collect());
-  }
-  function schedule() {
-    if (restoring) return;
-    clearTimeout(timer);
-    timer = setTimeout(checkpoint, 120);
-  }
-  function restoreFields(fields) {
-    (fields || []).forEach(item => {
-      if (!item || typeof item.key !== 'string') return;
-      let el;
-      try { el = document.querySelector(item.key); } catch (_) { return; }
-      if (!el || el.matches(SECRET_SELECTOR) || el.disabled || el.type === 'file') return;
-      if (Object.prototype.hasOwnProperty.call(item, 'html') && el.isContentEditable) el.innerHTML = item.html;
-      else if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!item.checked;
-      else if (Object.prototype.hasOwnProperty.call(item, 'value') && 'value' in el) el.value = item.value;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  }
-  function restoreUI(ui) {
-    (ui || []).forEach(item => {
-      if (!item) return;
-      let el = item.id ? document.getElementById(item.id) : null;
-      if (!el && item.tabIndex != null) el = document.querySelectorAll('.tab-item')[item.tabIndex];
-      if (!el) return;
-      if (typeof item.classes === 'string') el.className = item.classes;
-      if (item.style == null) el.removeAttribute('style'); else el.setAttribute('style', item.style);
-    });
-  }
-  function restore() {
-    let state;
-    try { state = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) { return; }
-    if (!state || state.version !== 2 || !Array.isArray(state.fields)) return;
-    if (Date.now() - Number(state.savedAt || 0) > 7 * 24 * 60 * 60 * 1000) return;
-    restoring = true;
-    try {
-      // Re-enter the editor through the app's own initializer first, restoring
-      // its editing ID/type and return metadata before replacing draft fields.
-      if (state.editor && state.viewId === 'view-editor' && typeof window.openEditor === 'function') {
-        const fn = window.openEditor.__resumeWrapped ? window.openEditor : window.openEditor;
-        const original = fn.__resumeOriginal || fn;
-        original.call(window, state.editor.type || 'diary', state.editor.id == null ? null : state.editor.id);
-        lastEditor = state.editor;
-      } else if (state.editor && state.viewId === 'view-memo-editor' && typeof window.openMemoEditor === 'function') {
-        const fn = window.openMemoEditor;
-        const original = fn.__resumeOriginal || fn;
-        original.call(window, state.editor.id == null ? null : state.editor.id);
-        lastEditor = state.editor;
-      }
-      restoreFields(state.fields);
-      restoreUI(state.ui);
-      const view = document.getElementById(state.viewId);
-      if (view && view.classList.contains('view')) {
-        document.querySelectorAll('.view.active').forEach(el => el.classList.remove('active'));
-        view.classList.add('active');
-      }
-      // Keep the bottom navigation highlight consistent with the restored page.
-      const tabId = (state.viewId || '').replace(/^view-/, '');
-      if (MAIN_TABS.includes(tabId)) {
-        document.querySelectorAll('.tab-item').forEach(el => el.classList.remove('active'));
-        const tab = document.querySelector(`.tab-item[onclick*="${tabId}"]`);
-        if (tab) tab.classList.add('active');
-      }
-      requestAnimationFrame(() => {
-        window.scrollTo(Number(state.scrollX) || 0, Number(state.scrollY) || 0);
-        setTimeout(() => { restoring = false; checkpoint(); }, 250);
-      });
-    } catch (e) {
-      restoring = false;
-      console.warn('でじ帖の画面状態を復元できませんでした:', e);
+    const STATE_KEY = '__dejichoStayOnApp';
+    const INITIAL_GUARD_COUNT = 64;
+    const REFILL_GUARD_COUNT = 64;
+    let entryNumber = 0;
+    let refilling = false;
+
+    function addGuardEntries(count) {
+        if (refilling) return;
+        refilling = true;
+        try {
+            for (let i = 0; i < count; i++) {
+                const currentState = window.history.state;
+                const nextState = (currentState && typeof currentState === 'object')
+                    ? Object.assign({}, currentState)
+                    : {};
+                nextState[STATE_KEY] = true;
+                nextState.__dejichoGuardEntry = ++entryNumber;
+                window.history.pushState(nextState, '', window.location.href);
+            }
+        } catch (error) {
+            console.warn('でじ帖の戻る操作ガードを補充できませんでした:', error);
+        } finally {
+            refilling = false;
+        }
     }
-  }
 
-  document.addEventListener('input', schedule, true);
-  document.addEventListener('change', schedule, true);
-  window.addEventListener('scroll', schedule, { passive: true });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { clearTimeout(timer); checkpoint(); }
-    else schedule();
-  });
-  window.addEventListener('pagehide', () => { clearTimeout(timer); checkpoint(); });
-  window.addEventListener('blur', checkpoint);
-  window.addEventListener('pageshow', () => setTimeout(restore, 1100));
-  // Capture editor navigation metadata after the app's scripts have loaded.
-  setTimeout(() => {
-    wrapEditor('openEditor', 'diary');
-    wrapEditor('openMemoEditor', 'memo');
-    checkpoint();
-  }, 1600);
+    // 起動時に十分な段数を確保する。
+    addGuardEntries(INITIAL_GUARD_COUNT);
+
+    // 戻る操作はアプリ終了として扱わず、下書きを保存してアプリ内に留める。
+    // Android / iOS のPWAで共通の動作にする。
+    window.addEventListener('popstate', function (event) {
+        if (event && typeof event.stopImmediatePropagation === 'function') {
+            event.stopImmediatePropagation();
+        }
+        try {
+            if (typeof window.__dejichoPersistEditorDraft === 'function') {
+                window.__dejichoPersistEditorDraft();
+            }
+        } catch (error) {}
+        addGuardEntries(REFILL_GUARD_COUNT);
+    }, true);
+
+    // タブ復帰・bfcache復帰時にもガードを補充する。
+    window.addEventListener('pageshow', function () {
+        addGuardEntries(INITIAL_GUARD_COUNT);
+    });
 })();
 </script>
+
+<!-- でじ帖：バックグラウンド移行・復帰時の画面状態保護（アプリ本体） -->
+<script id="dejicho-background-lifecycle-protection">
+(function installDejichoBackgroundLifecycleProtection() {
+    'use strict';
+    const VIEW_STATE_KEY = 'dejicho-background-state-v3';
+    const EDITOR_DRAFT_KEY = 'dejicho-editor-autodraft-v1';
+    const VALID_VIEWS = new Set(['home','diaries','calendar','gallery','tags','settings','editor','viewer','memos','memo-editor','about','support']);
+    let backgrounded = false;
+    let restoring = false;
+    let pausedDecorativeAnimations = [];
+    let draftTimer = null;
+    let draftRestored = false;
+    let restoringDraft = false;
+
+    function getActiveViewId() {
+        const active = document.querySelector('.view.active');
+        if (!active || !active.id || !active.id.startsWith('view-')) return null;
+        const id = active.id.slice(5);
+        return VALID_VIEWS.has(id) ? id : null;
+    }
+    function saveViewState() {
+        try {
+            localStorage.setItem(VIEW_STATE_KEY, JSON.stringify({
+                view: getActiveViewId(), scrollX: Number(window.scrollX) || 0,
+                scrollY: Number(window.scrollY) || 0, savedAt: Date.now(), backgrounded: true
+            }));
+        } catch (error) {}
+    }
+    function readViewState() {
+        try {
+            const state = JSON.parse(localStorage.getItem(VIEW_STATE_KEY) || 'null');
+            if (!state || !state.backgrounded || !Number.isFinite(state.savedAt) || Date.now() - state.savedAt > 7 * 86400000) return null;
+            return state;
+        } catch (error) { return null; }
+    }
+    function restoreScroll(state) {
+        if (!state || restoring) return;
+        restoring = true;
+        requestAnimationFrame(() => {
+            window.scrollTo(Number(state.scrollX) || 0, Number(state.scrollY) || 0);
+            requestAnimationFrame(() => { restoring = false; });
+        });
+    }
+    function activeEditorKind() {
+        if (document.getElementById('view-memo-editor')?.classList.contains('active')) return 'memo';
+        if (document.getElementById('view-editor')?.classList.contains('active')) {
+            return (typeof currentEditingType !== 'undefined' && currentEditingType === 'schedule') ? 'schedule' : 'diary';
+        }
+        return null;
+    }
+    function buildDraft() {
+        const kind = activeEditorKind();
+        if (!kind) return null;
+        const common = {
+            version: 1,
+            savedAt: Date.now(),
+            kind,
+            view: kind === 'memo' ? 'memo-editor' : 'editor',
+            scrollX: Number(window.scrollX) || 0,
+            scrollY: Number(window.scrollY) || 0
+        };
+        if (kind === 'memo') {
+            const title = document.getElementById('memo-title-input');
+            const content = document.getElementById('memo-content');
+            return {
+                ...common,
+                id: typeof currentEditingMemoId !== 'undefined' ? currentEditingMemoId : null,
+                title: title?.value ?? '',
+                content: content?.innerHTML ?? '',
+                checklist: (typeof memoChecklistDraft !== 'undefined' && Array.isArray(memoChecklistDraft))
+                    ? memoChecklistDraft.map(item => ({ text: String(item.text || ''), done: !!item.done })) : []
+            };
+        }
+        const title = document.getElementById('diary-title');
+        const date = document.getElementById('diary-date-input');
+        const content = document.getElementById('diary-content');
+        const tags = document.getElementById('diary-tags');
+        let images = [];
+        try { images = Array.isArray(tempImages) ? tempImages.slice() : []; } catch (error) {}
+        return {
+            ...common,
+            id: typeof currentEditingId !== 'undefined' ? currentEditingId : null,
+            type: typeof currentEditingType !== 'undefined' ? currentEditingType : kind,
+            title: title?.value ?? '',
+            date: date?.value ?? '',
+            content: content?.innerHTML ?? '',
+            tags: tags?.value ?? '',
+            mood: typeof selectedMood !== 'undefined' ? selectedMood : 4,
+            images
+        };
+    }
+    function persistEditorDraft() {
+        try {
+            const draft = buildDraft();
+            if (!draft) return false;
+            const serialized = JSON.stringify(draft);
+            try {
+                localStorage.setItem(EDITOR_DRAFT_KEY, serialized);
+            } catch (quotaError) {
+                // 写真が容量上限を超えた場合も、本文・入力内容を優先して保存する。
+                if (Array.isArray(draft.images) && draft.images.length) {
+                    draft.images = [];
+                    draft.imagesOmittedForStorageLimit = true;
+                    localStorage.setItem(EDITOR_DRAFT_KEY, JSON.stringify(draft));
+                } else {
+                    throw quotaError;
+                }
+            }
+            return true;
+        } catch (error) {
+            console.warn('編集中の自動下書き保存に失敗しました:', error);
+            return false;
+        }
+    }
+    function scheduleDraftSave() {
+        if (restoringDraft || !activeEditorKind()) return;
+        if (draftTimer) clearTimeout(draftTimer);
+        draftTimer = setTimeout(() => {
+            draftTimer = null;
+            persistEditorDraft();
+        }, 180);
+    }
+    function clearEditorDraft() {
+        try { localStorage.removeItem(EDITOR_DRAFT_KEY); } catch (error) {}
+        if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+    }
+    function readEditorDraft() {
+        try {
+            const draft = JSON.parse(localStorage.getItem(EDITOR_DRAFT_KEY) || 'null');
+            if (!draft || draft.version !== 1 || !['memo','diary','schedule'].includes(draft.kind)) return null;
+            return draft;
+        } catch (error) { return null; }
+    }
+    function appIsUnlocked() {
+        const lock = document.getElementById('lock-standard');
+        const lockScreen = document.getElementById('lock-screen');
+        const screenHidden = !lockScreen || String(lockScreen.style.transform || '').includes('translateY(-100%)');
+        return screenHidden || !lock || lock.classList.contains('hidden');
+    }
+    function restoreEditorDraft() {
+        if (draftRestored || restoringDraft || !appIsUnlocked()) return false;
+        const draft = readEditorDraft();
+        if (!draft) { draftRestored = true; return false; }
+        // 認証・DB読み込みが完了してから呼ばれる switchTab の後でのみ復元する。
+        restoringDraft = true;
+        try {
+            if (draft.kind === 'memo') {
+                if (draft.id != null && !(Array.isArray(memos) && memos.some(item => String(item.id) === String(draft.id)))) {
+                    clearEditorDraft(); draftRestored = true; return false;
+                }
+                if (typeof openMemoEditor !== 'function') return false;
+                openMemoEditor(draft.id == null ? null : draft.id);
+                const title = document.getElementById('memo-title-input');
+                const content = document.getElementById('memo-content');
+                if (title) title.value = String(draft.title ?? '');
+                if (content) content.innerHTML = typeof sanitizeRichHtml === 'function'
+                    ? sanitizeRichHtml(String(draft.content ?? '')) : String(draft.content ?? '');
+                if (typeof memoChecklistDraft !== 'undefined') {
+                    memoChecklistDraft = Array.isArray(draft.checklist)
+                        ? draft.checklist.map(item => ({ text: String(item.text || ''), done: !!item.done })) : [];
+                }
+                const panel = document.getElementById('memo-checklist-panel');
+                const toggle = document.getElementById('memo-checklist-toggle');
+                const hasChecklist = Array.isArray(memoChecklistDraft) && memoChecklistDraft.length > 0;
+                if (panel) panel.style.display = hasChecklist ? 'block' : 'none';
+                if (toggle) toggle.classList.toggle('active', hasChecklist);
+                if (typeof renderMemoChecklistItems === 'function') renderMemoChecklistItems();
+                if (typeof updateMemoCharCount === 'function') updateMemoCharCount();
+                if (typeof updateMemoPlaceholderState === 'function' && content) updateMemoPlaceholderState(content);
+            } else {
+                const type = draft.kind === 'schedule' ? 'schedule' : 'diary';
+                if (draft.id != null) {
+                    const map = type === 'schedule' ? scheduleMap : diaryMap;
+                    const found = map && (map.has(draft.id) || Array.from(map.keys()).some(key => String(key) === String(draft.id)));
+                    if (!found) { clearEditorDraft(); draftRestored = true; return false; }
+                    const matchedKey = Array.from(map.keys()).find(key => String(key) === String(draft.id));
+                    if (matchedKey !== undefined) draft.id = matchedKey;
+                }
+                if (typeof openEditor !== 'function') return false;
+                openEditor(type, draft.id == null ? null : draft.id);
+                const title = document.getElementById('diary-title');
+                const date = document.getElementById('diary-date-input');
+                const content = document.getElementById('diary-content');
+                const tags = document.getElementById('diary-tags');
+                if (title) title.value = String(draft.title ?? '');
+                if (date) date.value = String(draft.date ?? '');
+                if (content) content.innerHTML = typeof sanitizeRichHtml === 'function'
+                    ? sanitizeRichHtml(String(draft.content ?? '')) : String(draft.content ?? '');
+                if (tags) tags.value = String(draft.tags ?? '');
+                if (type === 'diary') {
+                    if (typeof setMood === 'function') setMood(Number(draft.mood) || 4);
+                    if (typeof tempImages !== 'undefined') {
+                        tempImages = Array.isArray(draft.images) ? draft.images.filter(src => typeof src === 'string' && /^data:image\//i.test(src)) : [];
+                    }
+                    if (typeof updateImagePreviews === 'function') updateImagePreviews();
+                }
+                if (typeof updateDiaryPlaceholderState === 'function' && content) updateDiaryPlaceholderState(content);
+                if (typeof updateCharCount === 'function') updateCharCount();
+            }
+            // openEditor/openMemoEditor が作った「保存前の基準スナップショット」は残す。
+            // 復元した値との差分があるため、未保存編集として正しく検知される。
+            draftRestored = true;
+            requestAnimationFrame(() => {
+                window.scrollTo(Number(draft.scrollX) || 0, Number(draft.scrollY) || 0);
+            });
+            return true;
+        } catch (error) {
+            console.error('編集中の下書き復元に失敗しました:', error);
+            return false;
+        } finally {
+            restoringDraft = false;
+        }
+    }
+
+    // 他の処理からも終了直前に同期保存できるよう公開する。
+    window.__dejichoPersistEditorDraft = persistEditorDraft;
+    window.__dejichoClearEditorDraft = clearEditorDraft;
+
+    // 入力のたびに自動保存。入力欄・contenteditable・チェックリスト・気分ボタンを対象にする。
+    ['input','change','keyup','paste','click'].forEach(type => {
+        document.addEventListener(type, event => {
+            const target = event.target;
+            if (!target || !target.closest) return;
+            if (target.closest('#view-editor, #view-memo-editor')) {
+                setTimeout(scheduleDraftSave, 0);
+            }
+        }, true);
+    });
+    // 写真の読み込み完了・削除など、tempImages の更新後にも保存する。
+    if (typeof window.updateImagePreviews === 'function' && !window.updateImagePreviews.__draftWrapped) {
+        const originalUpdateImagePreviews = window.updateImagePreviews;
+        const wrappedUpdateImagePreviews = function () {
+            const result = originalUpdateImagePreviews.apply(this, arguments);
+            scheduleDraftSave();
+            return result;
+        };
+        wrappedUpdateImagePreviews.__draftWrapped = true;
+        window.updateImagePreviews = wrappedUpdateImagePreviews;
+    }
+
+    // 編集画面から通常の画面へ移動した場合は、従来の確認に従って下書きを破棄。
+    // アプリがバックグラウンドへ移るだけでは switchTab が呼ばれないため、下書きは保持される。
+    if (typeof window.switchTab === 'function' && !window.switchTab.__dejichoLifecycleWrapped) {
+        const originalSwitchTab = window.switchTab;
+        const wrappedSwitchTab = function (tabId) {
+            const before = document.querySelector('.view.active');
+            const resolvedTarget = tabId === 'lastTabId' && typeof lastTabId !== 'undefined' ? lastTabId : tabId;
+            const leavingEditor = before && (before.id === 'view-editor' || before.id === 'view-memo-editor')
+                && resolvedTarget !== 'editor' && resolvedTarget !== 'memo-editor';
+            const result = originalSwitchTab.apply(this, arguments);
+            const after = document.querySelector('.view.active');
+            if (leavingEditor && after !== before) clearEditorDraft();
+            if (!restoringDraft && !draftRestored && appIsUnlocked()) {
+                // unlockApp() が switchTab('home'/'about') を呼ぶのは、認証とDB準備完了後。
+                setTimeout(() => restoreEditorDraft(), 0);
+            }
+            return result;
+        };
+        wrappedSwitchTab.__dejichoLifecycleWrapped = true;
+        window.switchTab = wrappedSwitchTab;
+    }
+
+    // 起動時パスコードを省略している場合は unlockApp() が呼ばれないため、
+    // 初回データ読み込みとロック画面の終了を確認してから下書き復元を試みる。
+    let startupRestoreAttempts = 0;
+    const startupRestoreTimer = setInterval(() => {
+        startupRestoreAttempts++;
+        const loading = document.getElementById('startup-loading-screen');
+        const loadingFinished = !loading || loading.style.display === 'none';
+        if (!draftRestored && appIsUnlocked() && loadingFinished) {
+            restoreEditorDraft();
+        }
+        if (draftRestored || startupRestoreAttempts >= 600) clearInterval(startupRestoreTimer);
+    }, 200);
+
+    function saveBackgroundState() {
+        saveViewState();
+        persistEditorDraft();
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            backgrounded = true;
+            saveBackgroundState();
+            try {
+                pausedDecorativeAnimations = [];
+                ['#scholarFloating', '#edamameFloating'].forEach(selector => {
+                    const layer = document.querySelector(selector);
+                    if (!layer) return;
+                    layer.getAnimations({ subtree: true }).forEach(animation => {
+                        if (animation.playState === 'running') {
+                            animation.pause();
+                            pausedDecorativeAnimations.push(animation);
+                        }
+                    });
+                });
+            } catch (error) {}
+        } else if (backgrounded) {
+            backgrounded = false;
+            // バックグラウンドから戻っただけなら確認を出さず、編集状態をそのまま維持する。
+            restoreScroll(readViewState());
+            try {
+                pausedDecorativeAnimations.forEach(animation => animation.play());
+                pausedDecorativeAnimations = [];
+            } catch (error) {}
+        }
+    });
+    window.addEventListener('pagehide', saveBackgroundState, { capture: true });
+    window.addEventListener('beforeunload', saveBackgroundState, { capture: true });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) restoreScroll(readViewState());
+        // 同じドキュメントの復帰では編集画面を変更しない。
+        // OSによりプロセスが破棄されて再起動した場合は、認証成功後の switchTab で下書きを復元。
+    });
+
+    // 起動時の一般画面復元。編集中の下書きがある場合は、認証後に下書き復元を優先する。
+    const savedState = readViewState();
+    if (savedState && savedState.view && typeof window.switchTab === 'function') {
+        const originalSwitchTabForView = window.switchTab;
+        const wrappedViewRestore = function (tabId) {
+            if (!restoringDraft && !draftRestored && appIsUnlocked() && readEditorDraft()) {
+                return originalSwitchTabForView.apply(this, arguments);
+            }
+            const result = originalSwitchTabForView.apply(this, arguments);
+            if (!restoringDraft && !draftRestored && appIsUnlocked()) setTimeout(() => restoreEditorDraft(), 0);
+            return result;
+        };
+        // 下書き復元ラッパーを重ねるだけで、既存の履歴ガードは変更しない。
+        // ただし上の switchTab ラッパーが同じ役割を担うため、ここでは二重ラップしない。
+    }
+})();
+</script>
+
 </body>
 
 
