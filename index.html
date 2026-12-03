@@ -15385,104 +15385,82 @@ html body #view-calendar #selected-day-entries .diary-item {
 (function installDejichoBackNavigationGuard() {
     'use strict';
 
-    // 通常ブラウザとインストール済みPWAの両方で、OSの「戻る」による
-    // 意図しないアプリ終了を避ける。同一URLの履歴エントリーを常時確保する。
-    if (!window.history || typeof window.history.pushState !== 'function') return;
-
-    const STATE_KEY = '__dejichoStayOnApp';
-    const GUARD_DEPTH = 32;
+    // Android PWA の戻る要求は、履歴を大量に積んで妨害しない。
+    // Chrome の History Manipulation Intervention により、ユーザー操作なしで
+    // pushState() した同一ドキュメント履歴は戻るボタンからまとめてスキップされ得る。
+    // CloseWatcher が使える環境では、ブラウザー標準の Close Request 経路を利用する。
     const isStandalonePWA = (() => {
         try {
-            return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-                   !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) ||
-                   window.navigator.standalone === true;
+            return !!(window.matchMedia && (
+                window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: fullscreen)').matches
+            )) || window.navigator.standalone === true;
         } catch (_) { return false; }
     })();
 
-    let entryNumber = 0;
-    let repairing = false;
-    let repairQueued = false;
+    let closeWatcher = null;
+    let cancelEvents = 0;
+    let closeEvents = 0;
+    let lastEvent = 'not-installed';
 
-    function makeGuardState() {
-        const currentState = window.history.state;
-        const nextState = currentState && typeof currentState === 'object'
-            ? Object.assign({}, currentState)
-            : {};
-        nextState[STATE_KEY] = true;
-        nextState.__dejichoGuardEntry = ++entryNumber;
-        return nextState;
-    }
-
-    function refillGuard(count) {
-        if (repairing) return;
-        repairing = true;
-        try {
-            for (let i = 0; i < count; i++) {
-                window.history.pushState(makeGuardState(), '', window.location.href);
-            }
-        } catch (error) {
-            console.warn('でじ帖の戻る操作ガードを補充できませんでした:', error);
-        } finally {
-            repairing = false;
-        }
-    }
-
-    function queueRefill() {
-        if (repairQueued) return;
-        repairQueued = true;
-        const repair = () => {
-            repairQueued = false;
-            // 戻るイベントの処理後にも補充し、PWAランチャー側の連続した戻る操作に備える。
-            refillGuard(GUARD_DEPTH);
-        };
-        if (typeof queueMicrotask === 'function') queueMicrotask(repair);
-        else Promise.resolve().then(repair);
-        // 一部のAndroid WebView/PWAでpopstate直後の履歴更新が遅延する場合の保険。
-        window.setTimeout(repair, 0);
-    }
-
-    // 初回起動時に十分な履歴バッファを確保。
-    refillGuard(GUARD_DEPTH);
-
-    window.addEventListener('popstate', function (event) {
-        // PWAのシステム戻る・ブラウザ戻るのどちらでも、同一ページに留まる。
-        if (event) {
-            if (typeof event.preventDefault === 'function') event.preventDefault();
-            if (typeof event.stopPropagation === 'function') event.stopPropagation();
-            if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-        }
-
-        // 編集中の入力を、画面遷移を発生させず同期的に保護。
+    function persistEditingDraft() {
         try {
             if (typeof window.__dejichoPersistEditorDraft === 'function') {
                 window.__dejichoPersistEditorDraft();
             }
-        } catch (error) {
-            console.warn('戻る操作時の編集中データ保護に失敗しました:', error);
+        } catch (_) {}
+    }
+
+    function installCloseWatcher() {
+        if (!isStandalonePWA || typeof window.CloseWatcher !== 'function') {
+            lastEvent = isStandalonePWA ? 'unsupported' : 'not-standalone';
+            return false;
         }
+        if (closeWatcher) return true;
 
-        // 次の戻る操作が即座に来ても受け止められるよう、まず同期補充。
-        refillGuard(GUARD_DEPTH);
-        // PWAでの高速連打・OS側のイベント順序差に備え、イベント後にも補充。
-        queueRefill();
-    }, true);
+        try {
+            // ページにつき1つだけ作る。常時作り直すと、ユーザーが終了できなくなる
+            // ため、close イベント後には再生成しない。
+            const watcher = new window.CloseWatcher();
+            closeWatcher = watcher;
 
-    // PWAのタスク復帰・画面復帰後にも履歴バッファを再構築。
-    window.addEventListener('pageshow', function () {
-        refillGuard(GUARD_DEPTH);
-    }, true);
-    window.addEventListener('focus', function () {
-        refillGuard(GUARD_DEPTH);
-    }, true);
-    document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible') refillGuard(GUARD_DEPTH);
-    }, true);
+            watcher.addEventListener('cancel', event => {
+                cancelEvents++;
+                lastEvent = 'cancel';
+                persistEditingDraft();
+                // CloseWatcher の anti-abuse 制限に従い、ユーザー操作が有効な
+                // 場合に限ってこの戻る要求を1回保留する。
+                event.preventDefault();
+            });
 
-    // 診断用。PWAとして起動しているかをアプリ内部から確認できるようにする。
+            watcher.addEventListener('close', () => {
+                closeEvents++;
+                lastEvent = 'close';
+                persistEditingDraft();
+                closeWatcher = null;
+                // ここで再生成しない。連続して戻る操作したユーザーが
+                // アプリから抜けられなくなるのを防ぐ。
+            });
+            lastEvent = 'installed';
+            return true;
+        } catch (error) {
+            closeWatcher = null;
+            lastEvent = 'install-failed';
+            return false;
+        }
+    }
+
+    // 初期化時に1つだけ登録する。以後の戻る操作はブラウザー標準の履歴処理に任せる。
+    installCloseWatcher();
+
+    // CloseWatcher が使えない環境でも、履歴を改変せず、既存のライフサイクル保存
+    // （pagehide / beforeunload / visibilitychange）に任せる。
     window.__dejichoBackGuardInfo = {
         isStandalonePWA,
-        getEntryNumber: () => entryNumber,
-        refill: () => refillGuard(GUARD_DEPTH)
+        getCancelEvents: () => cancelEvents,
+        getCloseEvents: () => closeEvents,
+        getLastEvent: () => lastEvent,
+        isCloseWatcherActive: () => !!closeWatcher
     };
 })();
 </script>
