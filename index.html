@@ -11167,7 +11167,7 @@ if (streakDisplay) {
 }
             const now = new Date();
             const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
-            document.getElementById('current-date-display').innerText = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日(${weekdays[now.getDay()]})`;
+            document.getElementById('current-date-display').innerText = `${now.getFullYear()}年 ${now.getMonth()+1}月${now.getDate()}日 (${weekdays[now.getDay()]})`;
             renderNotifications();
             
             const sortedDiaries = getSortedDiaries();
