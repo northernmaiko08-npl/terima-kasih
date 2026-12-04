@@ -8981,7 +8981,7 @@ function openEditor(type = 'diary', id = null) {
         const item = type === 'diary' ? diaryMap.get(id) : scheduleMap.get(id);
         titleInput.value = item.title; 
         dateInput.value = item.date; 
-        contentDiv.innerHTML = sanitizeRichHtml(item.content || '');
+        contentDiv.innerHTML = removeGeneratedLinksForEditing(item.content || '');
         
         if (type === 'diary') { 
             tagsInput.value = item.tags ? item.tags.join(', ') : ''; 
@@ -9342,14 +9342,15 @@ if (document.getElementById('view-tags').classList.contains('active') && current
     const wrapper = document.createElement('div');
     wrapper.innerHTML = sanitizeRichHtml(html || '');
 
-    // URL と #キーワードを、既存リンクやコード領域を壊さずにリンク化する。
+    // 閲覧画面だけで URL と #キーワードをリンク化する。
+    // 既存リンク・コード領域の中身は変更しない。
     const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
             const parent = node.parentElement;
-            if (!parent || parent.closest('a, script, style, code, textarea')) {
+            if (!parent || parent.closest('a, script, style, code, pre, textarea')) {
                 return NodeFilter.FILTER_REJECT;
             }
-            return /https?:\/\/[^\s<>"']+|#[^\s<>"']+/u.test(node.nodeValue || '')
+            return /https?:\/\/[^\s<>"'“”‘’]+|#[\p{L}\p{N}_-]+/u.test(node.nodeValue || '')
                 ? NodeFilter.FILTER_ACCEPT
                 : NodeFilter.FILTER_REJECT;
         }
@@ -9361,17 +9362,17 @@ if (document.getElementById('view-tags').classList.contains('active') && current
     nodes.forEach(node => {
         const text = node.nodeValue || '';
         const fragment = document.createDocumentFragment();
-        const regex = /https?:\/\/[^\s<>"']+|#[^\s<>"']+/gu;
+        const regex = /https?:\/\/[^\s<>"'“”‘’]+|#[\p{L}\p{N}_-]+/gu;
         let lastIndex = 0;
         let match;
 
         while ((match = regex.exec(text)) !== null) {
             let token = match[0];
             let trailing = '';
-            const isUrl = /^https:\/\//i.test(token);
+            const isUrl = /^https?:\/\//i.test(token);
 
             if (isUrl) {
-                // URL末尾の句読点などはリンクに含めない。
+                // URL末尾に続く一般的な句読点・括弧はリンクに含めない。
                 while (/[.,!?;:，．、。！？；：)\]}〉》」』】）］]$/.test(token)) {
                     trailing = token.slice(-1) + trailing;
                     token = token.slice(0, -1);
@@ -9379,27 +9380,39 @@ if (document.getElementById('view-tags').classList.contains('active') && current
             }
             if (!token) continue;
 
-            if (match.index > lastIndex) {
-                fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
-            }
+            fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
 
             const link = document.createElement('a');
             if (isUrl) {
+                try {
+                    const parsed = new URL(token);
+                    if (!['http:', 'https:'].includes(parsed.protocol)) {
+                        fragment.appendChild(document.createTextNode(token));
+                        if (trailing) fragment.appendChild(document.createTextNode(trailing));
+                        lastIndex = match.index + match[0].length;
+                        continue;
+                    }
+                    link.href = parsed.href;
+                } catch (_) {
+                    fragment.appendChild(document.createTextNode(token));
+                    if (trailing) fragment.appendChild(document.createTextNode(trailing));
+                    lastIndex = match.index + match[0].length;
+                    continue;
+                }
                 link.className = 'auto-link';
-                link.href = token;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
                 link.textContent = token;
             } else {
                 const keyword = token.slice(1);
                 link.className = 'hashtag-link';
-                // アプリ内検索ではなく、ブラウザで検索エンジンの検索結果を開く。
                 link.href = `https://www.google.com/search?q=${encodeURIComponent(keyword)}`;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
                 link.textContent = token;
-                link.setAttribute('aria-label', `${keyword}を検索エンジンで検索`);
+                link.setAttribute('aria-label', `${keyword}をGoogleで検索`);
             }
+
             fragment.appendChild(link);
             if (trailing) fragment.appendChild(document.createTextNode(trailing));
             lastIndex = match.index + match[0].length;
@@ -12894,6 +12907,37 @@ function buildDiaryExportHtml(entries,{title='A Certain Day\'s Memories',include
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>${escapeExportHtml(title)}</title><style>
 :root{color-scheme:light;--bg-color:#f4f1ea;--card-bg:#fffef9;--text-color:#4b3621;--primary-color:#8b5a2b;--accent-color:#d2b48c;--border-radius:16px;--shadow:0 4px 12px rgba(0,0,0,.05);--font-family:"Helvetica Neue",Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:var(--bg-color);color:var(--text-color);font-family:var(--font-family),system-ui,sans-serif;-webkit-tap-highlight-color:transparent}.export-search-panel{margin:0 0 12px;padding:16px;background:var(--card-bg,#fff);border:1px solid color-mix(in srgb,var(--text-color,#333) 10%,transparent);border-radius:22px;box-shadow:0 10px 28px rgba(0,0,0,.045)}.export-search-row{display:flex;align-items:center;gap:9px;max-width:560px;margin:0 auto;justify-content:center}.export-search-row>input{text-align:center}.export-sort-row{display:flex;justify-content:flex-end;align-items:center;margin:0 auto 18px}.export-diary-sort{appearance:none;-webkit-appearance:none;flex:0 0 auto;max-width:140px;min-width:112px;height:34px;box-sizing:border-box;padding:4px 26px 4px 10px;border:1.5px solid var(--accent-color);border-radius:19px;background-color:var(--card-bg);background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2724%27 height=%2724%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238b5a2b%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;background-size:14px;color:var(--text-color);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;outline:none;transition:transform .18s ease,box-shadow .18s ease;-webkit-tap-highlight-color:transparent}.export-diary-sort:active{transform:scale(.97)}.export-diary-sort:focus-visible{box-shadow:0 0 0 2px rgba(210,180,140,.28)}.export-search-row>input{flex:1;min-width:0;height:42px;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--text-color,#333) 16%,transparent);background:var(--bg-color,#fff);color:var(--text-color,#333);font:inherit;outline:none}.export-search-row>input:focus,.export-date-picker:focus-within{border-color:var(--accent-color,#777);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-color,#777) 15%,transparent)}.export-date-picker{width:46px;height:42px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;position:relative;border:1px solid color-mix(in srgb,var(--text-color,#333) 16%,transparent);border-radius:8px;background:var(--bg-color,#fff);cursor:pointer;overflow:visible}.export-date-picker:before{content:"";position:absolute;inset:-10px;background:transparent;pointer-events:auto}.export-date-picker span{font-size:19px;pointer-events:none}.export-date-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.export-mood-filter-container{display:flex;justify-content:center;gap:10px;margin-top:12px}.export-mood-filter-item{width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;user-select:none;font-size:1.35rem;transition:transform 120ms ease,background 120ms ease,box-shadow 120ms ease}.export-mood-filter-item,.export-date-picker,.export-search-row input,.export-diary-sort,.export-lb-btn{-webkit-tap-highlight-color:transparent}.export-mood-filter-item:hover{transform:translateY(-1px)}.export-mood-filter-item.active{background:color-mix(in srgb,var(--accent-color,#777) 16%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent-color,#777) 42%,transparent);transform:scale(1.05)}.export-search-result{margin-top:10px;text-align:center;font-size:.72rem;opacity:.55;min-height:1em}.export-searchable-card.is-search-hidden{display:none!important}.export-page{width:min(980px,calc(100% - 32px));margin:0 auto;padding:34px 0 72px}.export-header{position:relative;text-align:center;padding:24px 22px 25px;margin:0 0 30px;background:var(--card-bg,#fff);border:1px solid color-mix(in srgb,var(--text-color,#333) 10%,transparent);border-radius:32px;box-shadow:0 14px 35px rgba(0,0,0,.06);overflow:hidden}.export-header-brand{margin:0 0 8px;color:var(--text-color,#333);font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",sans-serif;font-size:.68rem;font-weight:900;letter-spacing:.18em;line-height:1;text-transform:uppercase;opacity:.58}.export-header h1{margin:0;color:var(--primary-color,#333);font-size:clamp(1.65rem,4vw,2.45rem);line-height:1.2;letter-spacing:.025em}.export-header p{margin:10px 0 0;opacity:.55;font-size:.75rem}.export-header:after{content:"";display:block;margin:17px auto 0;width:58px;height:2px;background:var(--accent-color,var(--primary-color,#777));border-radius:99px}.export-diary-card{position:relative;margin:0 0 26px;padding:26px clamp(20px,4vw,34px);background:var(--card-bg,#fff);color:var(--text-color,#333);border:1px solid color-mix(in srgb,var(--text-color,#333) 10%,transparent);border-radius:24px;box-shadow:0 12px 35px rgba(0,0,0,.055);overflow:hidden}.export-card-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}.export-date{font-size:.78rem;font-weight:800;letter-spacing:.08em;opacity:.62}.export-mood{font-size:2rem;line-height:1}.export-heading{padding-bottom:16px;border-bottom:1px solid color-mix(in srgb,var(--text-color,#333) 10%,transparent);margin-bottom:18px}.export-title{margin:0 0 12px;color:var(--primary-color,#333);font-size:clamp(1.35rem,3vw,1.8rem);line-height:1.35;word-break:break-word}.export-content{line-height:1.95;word-break:break-word;overflow-wrap:normal;font-size:.96rem}.export-content p{margin:0 0 1em}.export-content a{color:var(--accent-color,#06c)}.export-tags{display:flex;flex-wrap:wrap;gap:7px}.export-tag{display:inline-block;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--accent-color,#ddd) 18%,transparent);border:1px solid color-mix(in srgb,var(--accent-color,#ddd) 32%,transparent);color:var(--text-color,#333);font-size:.72rem;font-weight:700}.export-photo-album{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(90px,8vw);grid-auto-flow:dense;gap:8px;margin-top:24px;padding:8px;border-radius:20px;background:color-mix(in srgb,var(--text-color,#333) 4%,transparent)}.export-photo{position:relative;margin:0;min-width:0;overflow:hidden;border-radius:13px;background:var(--bg-color,#eee);box-shadow:0 3px 12px rgba(0,0,0,.08);cursor:zoom-in}.export-photo img{display:block;width:100%;height:100%;object-fit:cover}.export-photo figcaption{position:absolute;right:7px;bottom:7px;min-width:21px;height:21px;padding:0 5px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:.65rem;font-weight:800}.export-photo-album.count-1 .export-photo{grid-column:span 6;grid-row:span 4}.export-photo-album.count-2 .export-photo{grid-column:span 3;grid-row:span 4}.export-photo-album.count-3 .export-photo:first-child{grid-column:span 4;grid-row:span 5}.export-photo-album.count-3 .export-photo:nth-child(n+2){grid-column:span 2;grid-row:span 2}.export-photo-album.count-4 .export-photo:first-child{grid-column:span 4;grid-row:span 4}.export-photo-album.count-4 .export-photo:nth-child(n+2){grid-column:span 2;grid-row:span 2}.export-photo-album.count-5 .export-photo:first-child{grid-column:span 4;grid-row:span 4}.export-photo-album.count-5 .export-photo:nth-child(n+2){grid-column:span 2;grid-row:span 2}.export-photo-album.count-6 .export-photo{grid-column:span 2;grid-row:span 2}.export-photo-album.count-7 .export-photo:first-child{grid-column:span 4;grid-row:span 4}.export-photo-album.count-7 .export-photo:nth-child(n+2){grid-column:span 2;grid-row:span 2}.export-photo-album.count-8 .export-photo,.export-photo-album.count-9 .export-photo{grid-column:span 2;grid-row:span 2}.export-footer{text-align:center;margin-top:36px;font-size:.72rem;opacity:.45}.export-lightbox{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.9);z-index:2000;display:none;align-items:center;justify-content:center;overflow:hidden}.export-lightbox.gallery-navigation-active .export-lb-img{max-width:calc(100% - 150px)}.export-lb-img{max-width:95%;max-height:95%;object-fit:contain;transition:opacity 180ms ease-out,transform 190ms cubic-bezier(.22,.8,.28,1);will-change:opacity,transform;border-radius:3px;box-shadow:0 10px 30px rgba(0,0,0,.6);touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}.export-lb-btn{position:absolute;width:48px;height:48px;border:1px solid rgba(255,255,255,.24);border-radius:50%;background:rgba(20,20,20,.62);color:#fff;display:none;align-items:center;justify-content:center;padding:0;cursor:pointer;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background 140ms ease,opacity 140ms ease;-webkit-tap-highlight-color:transparent;font-size:30px;line-height:1}.export-lb-btn:hover:not(:disabled){background:rgba(255,255,255,.18)}.export-lb-btn:active:not(:disabled){transform:none}.export-lb-btn:disabled{opacity:.22;cursor:default}.export-lb-prev{right:70px;left:auto;bottom:16px;top:auto;transform:none}.export-lb-next{right:16px;left:auto;bottom:16px;top:auto;transform:none}.export-no-scroll{overflow:hidden}@media(max-width:600px){.export-search-row{gap:6px;max-width:100%}.export-diary-sort{max-width:160px;min-width:128px;height:36px;padding:5px 28px 5px 11px;font-size:.85rem}.export-date-picker{flex:0 0 42px;width:42px}.export-page{width:min(100% - 20px,980px);padding-top:20px}.export-header{padding:21px 17px 22px;border-radius:26px}.export-diary-card{padding:20px 16px;border-radius:19px}.export-photo-album{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(100px,30vw);gap:6px;padding:6px;border-radius:16px}.export-photo-album .export-photo{grid-column:span 1!important;grid-row:span 1!important}.export-photo-album.count-1 .export-photo{grid-column:span 2!important;grid-row:span 3!important}.export-photo-album.count-2 .export-photo{grid-row:span 2!important}.export-photo-album.count-3 .export-photo:first-child,.export-photo-album.count-4 .export-photo:first-child,.export-photo-album.count-5 .export-photo:first-child{grid-column:span 2!important;grid-row:span 2!important}.export-lightbox.gallery-navigation-active .export-lb-img{max-width:94%;max-height:calc(100vh - 110px)}.export-lb-btn{width:46px;height:46px}.export-lb-prev{right:72px;left:auto;bottom:max(14px,env(safe-area-inset-bottom));top:auto;transform:none}.export-lb-next{right:16px;left:auto;bottom:max(14px,env(safe-area-inset-bottom));top:auto;transform:none}.export-lb-counter{bottom:22px}}@media print{body{background:#fff!important}.export-page{width:auto;padding:0}.export-diary-card{break-inside:avoid;box-shadow:none}.export-photo img{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
+
+<style id="dejicho-viewer-auto-link-restored">
+/* 自動リンクは閲覧画面だけで表示。通常テーマは黄色、ナイトテーマは紫。 */
+#viewer-content a.auto-link,
+#viewer-content a.hashtag-link,
+#memo-viewer-content a.auto-link,
+#memo-viewer-content a.hashtag-link {
+    color: #d4a900 !important;
+    text-decoration: underline !important;
+    text-decoration-color: currentColor !important;
+    text-underline-offset: 2px;
+    cursor: pointer !important;
+    transition: color 280ms ease, text-decoration-color 280ms ease;
+    overflow-wrap: anywhere;
+}
+[data-theme="night"] #viewer-content a.auto-link,
+[data-theme="night"] #viewer-content a.hashtag-link,
+[data-theme="night"] #memo-viewer-content a.auto-link,
+[data-theme="night"] #memo-viewer-content a.hashtag-link {
+    color: #b78aff !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    #viewer-content a.auto-link,
+    #viewer-content a.hashtag-link,
+    #memo-viewer-content a.auto-link,
+    #memo-viewer-content a.hashtag-link {
+        transition: none !important;
+    }
+}
+</style>
+
 </head><body><main class="export-page"><header class="export-header"><div class="export-header-brand">DEJICHO · OFFLINE DIARY</div><h1>${escapeExportHtml(title)}</h1><p>書き出し日 ${escapeExportHtml(exportedDate)}</p></header>${exportSearchControls}${cards||'<p style="text-align:center;opacity:.6">日記はありません</p>'}<div class="export-footer">このページは「でじ帖」から書き出されました</div></main><div class="export-lightbox" id="export-lightbox" aria-hidden="true"><button class="export-lb-btn export-lb-prev" id="export-lb-prev" aria-label="前の画像">‹</button><button class="export-lb-btn export-lb-next" id="export-lb-next" aria-label="次の画像">›</button><img id="export-lb-img" class="export-lb-img" src="" alt="拡大画像"></div><script>(function(){
 function normalizeExportSearchText(value){return String(value??'').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60)).replace(/\s+/g,' ').trim();}
 const searchInput=document.getElementById('export-search-input'),searchDate=document.getElementById('export-search-date'),searchResult=document.getElementById('export-search-result'),sortSelect=document.getElementById('export-diary-sort');
@@ -13957,56 +14001,7 @@ function updateMemoViewerCharCount(htmlContent) {
 }
 
 function linkifyMemoHTML(html) {
-    if (!html) return '';
-    const box = document.createElement('div');
-    box.innerHTML = sanitizeRichHtml(html);
-    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    let node;
-    while ((node = walker.nextNode())) {
-        if (node.parentElement && node.parentElement.closest('a, script, style, code, textarea')) continue;
-        if (/https?:\/\/[^\s<>"']+|#[^\s<>"']+/u.test(node.nodeValue || '')) nodes.push(node);
-    }
-    nodes.forEach(textNode => {
-        const text = textNode.nodeValue || '';
-        const frag = document.createDocumentFragment();
-        const re = /https?:\/\/[^\s<>"']+|#[^\s<>"']+/gu;
-        let last = 0, m;
-        while ((m = re.exec(text)) !== null) {
-            let token = m[0];
-            let trailing = '';
-            const isUrl = /^https?:\/\//i.test(token);
-            if (isUrl) {
-                const trimmed = token.replace(/[。、，,！!？?）」』】〉》]+$/g, '');
-                trailing = token.slice(trimmed.length);
-                token = trimmed;
-            }
-            if (!token) continue;
-            frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-            const a = document.createElement('a');
-            if (isUrl) {
-                a.className = 'auto-link';
-                a.href = token;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                a.textContent = token;
-            } else {
-                const keyword = token.slice(1);
-                a.className = 'hashtag-link';
-                a.href = `https://www.google.com/search?q=${encodeURIComponent(keyword)}`;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                a.textContent = token;
-                a.setAttribute('aria-label', `${keyword}をGoogleで検索`);
-            }
-            frag.appendChild(a);
-            if (trailing) frag.appendChild(document.createTextNode(trailing));
-            last = m.index + m[0].length;
-        }
-        frag.appendChild(document.createTextNode(text.slice(last)));
-        if (frag.childNodes.length) textNode.parentNode.replaceChild(frag, textNode);
-    });
-    return box.innerHTML;
+    return linkifyViewerContent(html || '');
 }
 
 // 編集画面では自動リンクを解除し、通常の文字として編集できるようにする。
