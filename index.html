@@ -1882,39 +1882,6 @@ body[data-theme="cosmos"] {
             .lock-brand-main { font-size: 1.7rem; }
         }
 
-        /* 起動時はデータの読み込み・描画が完了するまで空の画面を見せない */
-        #startup-loading-screen {
-            position: fixed;
-            inset: 0;
-            z-index: 9998;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 18px;
-            background: var(--bg-color);
-            color: var(--text-color);
-            transition: opacity 0.18s ease;
-        }
-        #startup-loading-screen .startup-loading-brand {
-            font-size: 1.65rem;
-            font-weight: 700;
-            letter-spacing: 0.22em;
-        }
-        #startup-loading-screen .startup-loading-caption {
-            font-size: 0.82rem;
-            opacity: 0.68;
-        }
-        #startup-loading-screen .startup-loading-spinner {
-            width: 25px;
-            height: 25px;
-            border: 2px solid color-mix(in srgb, var(--primary-color) 22%, transparent);
-            border-top-color: var(--primary-color);
-            border-radius: 50%;
-            animation: startup-loading-spin 0.8s linear infinite;
-        }
-        @keyframes startup-loading-spin { to { transform: rotate(360deg); } }
-
         #lock-screen {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -4968,6 +4935,51 @@ html body:not([data-theme]) {
     visibility: hidden !important;
 }
 </style>
+
+<style id="dejicho-final-theme-colored-links">
+/* 閲覧画面の自動リンクは、現在選択されているテーマのメインカラーを必ず使用する。 */
+html body[data-theme] #viewer-content a.auto-link,
+html body[data-theme] #viewer-content a.hashtag-link,
+html body[data-theme] #memo-viewer-content a.auto-link,
+html body[data-theme] #memo-viewer-content a.hashtag-link {
+    color: var(--primary-color, #8b5a2b) !important;
+    -webkit-text-fill-color: var(--primary-color, #8b5a2b) !important;
+    text-decoration: underline !important;
+    text-decoration-color: currentColor !important;
+    text-underline-offset: 2px;
+    cursor: pointer !important;
+}
+</style>
+
+<style id="dark-night-format-toolbar-border-cleanup">
+/* ダーク・夜空テーマ：太字／斜体ボタン周辺の余分な枠線を除去 */
+html body[data-theme="dark"] .toolbar,
+html body[data-theme="night"] .toolbar {
+    border: 0 !important;
+    box-shadow: none !important;
+}
+html body[data-theme="dark"] .toolbar button.tool-btn[onclick*="execCmd('bold')"],
+html body[data-theme="dark"] .toolbar button.tool-btn[onclick*="execCmd('italic')"],
+html body[data-theme="night"] .toolbar button.tool-btn[onclick*="execCmd('bold')"],
+html body[data-theme="night"] .toolbar button.tool-btn[onclick*="execCmd('italic')"],
+html body[data-theme="dark"] .memo-editor-tools button.tool-btn[onclick*="execCmd('bold')"],
+html body[data-theme="dark"] .memo-editor-tools button.tool-btn[onclick*="execCmd('italic')"],
+html body[data-theme="night"] .memo-editor-tools button.tool-btn[onclick*="execCmd('bold')"],
+html body[data-theme="night"] .memo-editor-tools button.tool-btn[onclick*="execCmd('italic')"] {
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none;
+}
+html body[data-theme="dark"] .toolbar button.tool-btn.active,
+html body[data-theme="night"] .toolbar button.tool-btn.active,
+html body[data-theme="dark"] .memo-editor-tools button.tool-btn.active,
+html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 4px 8px !important;
+}
+</style>
+
 </head>
 <body class="font-standard">
 <div id="lock-screen">
@@ -4999,11 +5011,6 @@ html body:not([data-theme]) {
 <br/>
 <button class="forget-btn" aria-label="戻る" title="戻る" onclick="hideRecovery()" style="text-decoration: underline;">戻る</button>
 </div>
-</div>
-<div id="startup-loading-screen" role="status" aria-live="polite">
-    <div class="startup-loading-brand">で じ 帖</div>
-    <div class="startup-loading-spinner" aria-hidden="true"></div>
-    <div class="startup-loading-caption">記録を準備しています...</div>
 </div>
 <div id="img-modal">
 <div aria-label="日記に画像を追加した日" id="img-modal-date"></div>
@@ -5640,6 +5647,7 @@ html body:not([data-theme]) {
 <p>
         メモにはチェックリストも追加でき、項目ごとの完了状態を閲覧画面から切り替えられます。
         本文中にURLを入力した場合は閲覧時にリンクとして扱われるため、参照先をすぐ開くこともできます。
+    　　その際に、URLを入力するときは手動ではなく、必ずクリップボードから貼り付けの操作で入力してください。
         作成できるメモは最大5個までで、不要になったメモは編集画面から削除できます。
         日記とは別枠で管理されるため、「日記として残すほどではないが、今すぐ手元に置いておきたい情報」を記録する用途に向いています。
     </p>
@@ -5900,7 +5908,7 @@ html body:not([data-theme]) {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.6.6 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.6.7 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -8325,9 +8333,7 @@ window.onload = async () => {
     if (startupViewerBookmarkBtn) startupViewerBookmarkBtn.style.setProperty('display', 'none', 'important');
     applyTheme();
 
-    // 全データの読み込み・初回描画・テーマ適用が終わってから、起動中カバー／認証画面を閉じる。
-    const startupLoadingScreen = document.getElementById('startup-loading-screen');
-    if (startupLoadingScreen) startupLoadingScreen.style.display = 'none';
+    // 初回描画とテーマ適用後、認証画面のみを閉じる。
     const startupLockScreen = document.getElementById('lock-screen');
     if (startupLockScreen) startupLockScreen.style.transform = 'translateY(-100%)';
 
@@ -8569,9 +8575,64 @@ let editorSaveInProgress = false;
 // 編集画面では、明示的に「保存」を押した処理だけが日記・予定・メモを書き込める。
 let explicitEditorCommitInProgress = false;
 function normalizeEditorHtml(value) {
-    // contenteditable のブラウザ側の軽微なHTML表現差を吸収する。
+    // contenteditable はフォーカス・ブラウザー差によって末尾の <br> や
+    // 空のブロックを自動挿入することがある。これらは入力変更として扱わない。
     const template = document.createElement('template');
     template.innerHTML = String(value ?? '');
+
+    const root = template.content;
+
+    // URL・#キーワードの自動リンクは、表示上の文字が同じでも
+    // 貼り付け元やブラウザーによって <a> の有無・属性が変わる。
+    // 未編集判定ではリンク装飾を除き、文字列そのものを比較する。
+    root.querySelectorAll('a.auto-link, a.hashtag-link').forEach(link => {
+        link.replaceWith(document.createTextNode(link.textContent || ''));
+    });
+    root.querySelectorAll('a').forEach(link => {
+        const text = (link.textContent || '').trim();
+        const href = (link.getAttribute('href') || '').trim();
+        const isUrlText = /^(?:(?:https?:)?\/\/|www\.)\S+$/i.test(text) ||
+            /^(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/\S*)?$/iu.test(text);
+        const isHashtagText = /^#[\p{L}\p{N}_-]+$/u.test(text);
+        const isGeneratedHashtag = isHashtagText &&
+            /^https?:\/\/(?:www\.)?google\.com\/search\?/i.test(href);
+        if (isUrlText || isGeneratedHashtag) {
+            link.replaceWith(document.createTextNode(link.textContent || ''));
+        }
+    });
+
+    // 空白だけのテキストノードはHTMLの整形差として除外する。
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const whitespaceNodes = [];
+    while (walker.nextNode()) {
+        if (!walker.currentNode.nodeValue.trim()) whitespaceNodes.push(walker.currentNode);
+    }
+    whitespaceNodes.forEach(node => node.remove());
+
+    // contenteditable が末尾に付加する空行・終端 <br> を除外する。
+    const isEmptyFiller = node => {
+        if (!node || node.nodeType !== Node.ELEMENT_NODE) return false;
+        if (node.tagName === 'BR') return true;
+        return ['DIV', 'P'].includes(node.tagName) &&
+            !node.textContent.trim() &&
+            !node.querySelector('img, video, audio, table, hr') &&
+            [...node.childNodes].every(child =>
+                child.nodeType === Node.TEXT_NODE ? !child.nodeValue.trim() :
+                child.nodeType === Node.ELEMENT_NODE && child.tagName === 'BR'
+            );
+    };
+    while (root.lastChild && isEmptyFiller(root.lastChild)) root.lastChild.remove();
+
+    // ブラウザーが単一の文章を自動的に <div> で包んだだけの場合は、
+    // 包装の有無を差分として扱わない（内部の装飾タグは維持する）。
+    if (root.childNodes.length === 1 && root.firstChild.nodeType === Node.ELEMENT_NODE &&
+        root.firstChild.tagName === 'DIV' && root.firstChild.attributes.length === 0 &&
+        !root.firstChild.querySelector('div, p, ul, ol, blockquote, table')) {
+        const wrapper = root.firstChild;
+        while (wrapper.firstChild) root.insertBefore(wrapper.firstChild, wrapper);
+        wrapper.remove();
+    }
+
     return template.innerHTML
         .replace(/\u00a0/g, ' ')
         .replace(/>\s+</g, '><')
@@ -9350,7 +9411,7 @@ if (document.getElementById('view-tags').classList.contains('active') && current
             if (!parent || parent.closest('a, script, style, code, pre, textarea')) {
                 return NodeFilter.FILTER_REJECT;
             }
-            return /https?:\/\/[^\s<>"'“”‘’]+|#[\p{L}\p{N}_-]+/u.test(node.nodeValue || '')
+            return /(?:https?:\/\/|www\.)[^\s<>"'“”‘’]+|(?<![\p{L}\p{N}@_-])(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/[^\s<>"'“”‘’]*)?|#[\p{L}\p{N}_-]+/iu.test(node.nodeValue || '')
                 ? NodeFilter.FILTER_ACCEPT
                 : NodeFilter.FILTER_REJECT;
         }
@@ -9362,14 +9423,14 @@ if (document.getElementById('view-tags').classList.contains('active') && current
     nodes.forEach(node => {
         const text = node.nodeValue || '';
         const fragment = document.createDocumentFragment();
-        const regex = /https?:\/\/[^\s<>"'“”‘’]+|#[\p{L}\p{N}_-]+/gu;
+        const regex = /(?:https?:\/\/|www\.)[^\s<>"'“”‘’]+|(?<![\p{L}\p{N}@_-])(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/[^\s<>"'“”‘’]*)?|#[\p{L}\p{N}_-]+/giu;
         let lastIndex = 0;
         let match;
 
         while ((match = regex.exec(text)) !== null) {
             let token = match[0];
             let trailing = '';
-            const isUrl = /^https?:\/\//i.test(token);
+            const isUrl = /^(?:https?:\/\/|www\.)/i.test(token) || /^(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/.*)?$/iu.test(token);
 
             if (isUrl) {
                 // URL末尾に続く一般的な句読点・括弧はリンクに含めない。
@@ -9385,7 +9446,7 @@ if (document.getElementById('view-tags').classList.contains('active') && current
             const link = document.createElement('a');
             if (isUrl) {
                 try {
-                    const parsed = new URL(token);
+                    const parsed = new URL(/^https?:\/\//i.test(token) ? token : `https://${token}`);
                     if (!['http:', 'https:'].includes(parsed.protocol)) {
                         fragment.appendChild(document.createTextNode(token));
                         if (trailing) fragment.appendChild(document.createTextNode(trailing));
@@ -9424,6 +9485,28 @@ if (document.getElementById('view-tags').classList.contains('active') && current
         if (fragment.childNodes.length) node.parentNode.replaceChild(fragment, node);
     });
 
+    // ブラウザや貼り付け元が先に <a> を生成していた場合も、
+    // 自動リンクとして扱い、テーマカラー用クラスと安全な属性を付与する。
+    wrapper.querySelectorAll('a').forEach(link => {
+        const rawHref = (link.getAttribute('href') || '').trim();
+        const visibleText = (link.textContent || '').trim();
+        const candidate = rawHref || visibleText;
+        if (!candidate) return;
+        // 既存の mailto・アプリ内リンク・アンカーリンクは変更しない。
+        if (rawHref && !/^https?:\/\//i.test(rawHref)) return;
+        if (!rawHref && !/^(?:https?:\/\/|www\.)|^(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}/iu.test(visibleText)) return;
+        try {
+            const normalized = new URL(
+                /^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`
+            );
+            if (!['http:', 'https:'].includes(normalized.protocol)) return;
+            link.href = normalized.href;
+            link.classList.add('auto-link');
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+        } catch (_) {}
+    });
+
     return wrapper.innerHTML;
 }
 
@@ -9453,7 +9536,8 @@ async function openViewer(id, immediate = false, selectedImageIndex = null) {
 
     window.currentViewerDiaryId = id;
     saveCurrentListPageByDiary(id);
-    let item = diaryMap.get(id);
+    let item = diaryMap.get(id)
+        || diaries.find(d => String(d.id) === String(id));
     let isDiary = true;
     if (!item) { 
         item = scheduleMap.get(id); 
@@ -10946,7 +11030,10 @@ async function saveDiaryInternal() {
         }
 
         pendingEditorSnapshot = null; bypassUnsavedEditorGuard = true;
-        openViewer(entry.id);
+        // 保存したばかりの本文を閲覧画面へ渡し、画面遷移完了後に必ず自動リンク化する。
+        await openViewer(entry.id);
+        const savedViewerContent = document.getElementById('viewer-content');
+        if (savedViewerContent) savedViewerContent.innerHTML = linkifyViewerContent(entry.content || '');
 } else {
     // 予定は今日より前の日には保存できない。
     // UIだけでなく、日付入力を書き換えた場合もここで確実に拒否する。
@@ -11017,7 +11104,10 @@ async function saveDiaryInternal() {
         showCalendarEntries(date);
     }
     pendingEditorSnapshot = null; bypassUnsavedEditorGuard = true;
-    openViewer(entry.id);
+    // 予定本文も、保存直後の閲覧画面で同じ自動リンク化処理を行う。
+    await openViewer(entry.id);
+    const savedViewerContent = document.getElementById('viewer-content');
+    if (savedViewerContent) savedViewerContent.innerHTML = linkifyViewerContent(entry.content || '');
 }
 }   
 
@@ -14303,7 +14393,35 @@ async function deleteMemo(id) {
     switchTab('memos');
 }
 
-        document.addEventListener('input', function(e) {
+        
+// でじ帖内のコピーはプレーンテキストに統一し、背景色・文字色などの書式をコピーしない。
+document.addEventListener('copy', function(e) {
+    if (!e.clipboardData) return;
+
+    const active = document.activeElement;
+    let copiedText = '';
+
+    // input / textarea の選択範囲
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') &&
+        typeof active.selectionStart === 'number' &&
+        active.selectionEnd > active.selectionStart) {
+        copiedText = active.value.slice(active.selectionStart, active.selectionEnd);
+    } else {
+        // 通常の文章・contenteditable・閲覧画面の選択範囲
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed) {
+            copiedText = selection.toString();
+        }
+    }
+
+    if (!copiedText) return;
+
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', copiedText);
+    // text/html は設定しないため、色・背景色・フォント等の装飾は含まれない。
+}, true);
+
+document.addEventListener('input', function(e) {
     if (e.target && e.target.id === 'memo-content') updateMemoCharCount();
 });
 document.addEventListener('paste', function(e) {
@@ -15638,9 +15756,7 @@ html body #view-calendar #selected-day-entries .diary-item {
     let startupRestoreAttempts = 0;
     const startupRestoreTimer = setInterval(() => {
         startupRestoreAttempts++;
-        const loading = document.getElementById('startup-loading-screen');
-        const loadingFinished = !loading || loading.style.display === 'none';
-        if (!draftRestored && appIsUnlocked() && loadingFinished) {
+        if (!draftRestored && appIsUnlocked()) {
             restoreEditorDraft();
         }
         if (draftRestored || startupRestoreAttempts >= 600) clearInterval(startupRestoreTimer);
