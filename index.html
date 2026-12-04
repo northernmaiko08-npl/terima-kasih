@@ -5900,7 +5900,7 @@ html body:not([data-theme]) {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.6.3 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.6.5 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -10419,19 +10419,19 @@ function updatePaginationButtons(prevBtnId, nextBtnId, currentPage, totalPages) 
         function insertTemplate(type) {
     const temps = {
         daily: "・今日の出来事：\n・よかったこと：\n・大変だったこと：\n・明日の目標：",
-        study: "・今日学んだこと：\n・難しかったこと：\n・次やること：",
+        study: "・今日の学習内容：\n・科目：\n・勉強時間：\n・理解できたこと：\n・難しかったこと：\n・間違えた問題：\n・次に取り組むこと：",
         work: "・取り組んだ仕事：\n・学び・発見：\n・課題：\n・次への計画：\n・対人記録：",
         activity: "・取り組んだ作業：\n・うまくいったところ：\n・詰まったところ：\n・原因,改善：\n・次やること：",
         travel: "・旅行先：\n・移動手段,ルート：\n・行ったスポット,景色：\n・思い出：\n・グルメ：\n・ハプニング：",
         hobby: "・遊んだこと：\n・どこで：\n・楽しかったこと：\n・次にやりたいこと：",
         exercise: "・運動メニュー：\n・種目：\n・場所：\n・距離,時間：\n・天候,気温：\n・メモ：",
-        health: "・今日の体調：\n・睡眠時間：　時間　分\n・症状：\n・気になったこと：",
-        meal: "・美味しかった料理：\n・朝,昼,夕飯：\n・間食：",
+        health: "・今日の体調：\n・睡眠時間：\n・起床時間：\n・就寝時間：\n・気になる症状：\n・気分：\n・体調に影響したと思うこと：\n・メモ：",
+        meal: "・朝食：\n・昼食：\n・夕食：\n・間食：\n・飲み物：\n・今日の一番おいしかったもの：\n・メモ：",
         recommend: "・今日の供給：\n・致命傷ポイント：\n・スクショ枚数：\n・今日のMVP：\n・動画,サイト等のリンク：",
         sense: "・今日の色：\n・今日の音：\n・今日の匂い：\n・今日の空気：\n・今日の触感：\n・気に入った感覚：",
         frustrate: "・何があった：\n・誰がやった：\n・本音：\n・今の気持ち：",
         last: "・今日の死因：\n・最期の晩餐：\n・未練：\n・遺す言葉：\n・明日復活する確率：　％",
-        memo: "・URL,コピペ,言葉：\n・見つけたところ：",
+        memo: "・記録したいもの：\n・内容,概要：\n・URL,出典：\n・気になった言葉：\n・感想,気づき：\n・タグ,キーワード：",
         once: "・今日やったこと：\n・食べた：\n・見た：\n・今ここにいる：\n・今日の一言："
     };
 
@@ -11146,7 +11146,8 @@ if (streakDisplay) {
         const todayStr = getLocalDateString(new Date());
         const todayDiaryExists = diaries.some(d => d.date === todayStr);
 
-        const html = `🔥 <span class="streak-number" style="font-size: 1.28em; color: var(--accent-color); font-weight: bold;">${streakCount}</span> 日連続更新中`;
+        const streakIcon = streakCount >= 100 ? '🏆' : '🔥';
+        const html = `${streakIcon} <span class="streak-number" style="font-size: 1.28em; color: var(--accent-color); font-weight: bold;">${streakCount}</span> 日連続更新中`;
 
         streakDisplay.innerHTML = html;
         if (todayDiaryExists) {
