@@ -4011,7 +4011,7 @@ html body #view-editor #diary-content.diary-content-empty::before {
 .memo-card-date { font-size:.75rem; opacity:.58; white-space:nowrap; }
 .memo-card-preview {
     margin:0; font-size:.86rem; line-height:1.5; opacity:.78;
-    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .memo-card-checklist {
     display:inline-flex; align-items:center; gap:5px; margin-top:7px; font-size:.73rem;
@@ -5908,7 +5908,7 @@ html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.6.7 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.6.8 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -8593,7 +8593,7 @@ function normalizeEditorHtml(value) {
         const href = (link.getAttribute('href') || '').trim();
         const isUrlText = /^(?:(?:https?:)?\/\/|www\.)\S+$/i.test(text) ||
             /^(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/\S*)?$/iu.test(text);
-        const isHashtagText = /^#[\p{L}\p{N}_-]+$/u.test(text);
+        const isHashtagText = /^#[^\s]+$/u.test(text);
         const isGeneratedHashtag = isHashtagText &&
             /^https?:\/\/(?:www\.)?google\.com\/search\?/i.test(href);
         if (isUrlText || isGeneratedHashtag) {
@@ -9404,88 +9404,115 @@ if (document.getElementById('view-tags').classList.contains('active') && current
     wrapper.innerHTML = sanitizeRichHtml(html || '');
 
     // 閲覧画面だけで URL と #キーワードをリンク化する。
-    // 既存リンク・コード領域の中身は変更しない。
-    const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT, {
-        acceptNode(node) {
-            const parent = node.parentElement;
-            if (!parent || parent.closest('a, script, style, code, pre, textarea')) {
-                return NodeFilter.FILTER_REJECT;
-            }
-            return /(?:https?:\/\/|www\.)[^\s<>"'“”‘’]+|(?<![\p{L}\p{N}@_-])(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/[^\s<>"'“”‘’]*)?|#[\p{L}\p{N}_-]+/iu.test(node.nodeValue || '')
-                ? NodeFilter.FILTER_ACCEPT
-                : NodeFilter.FILTER_REJECT;
+    // 英数入力時にブラウザーが英字部分だけを span 等で囲んでも、
+    // 同じ段落内の隣接テキストとしてまとめて判定する。
+    const blockTags = new Set(['DIV','P','LI','BLOCKQUOTE','H1','H2','H3','H4','H5','H6','TD','TH']);
+    const excludedTags = new Set(['A','SCRIPT','STYLE','CODE','PRE','TEXTAREA']);
+    const runs = [];
+    let currentRun = [];
+    const flushRun = () => {
+        if (currentRun.length) runs.push(currentRun);
+        currentRun = [];
+    };
+    const collectRuns = node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            if (node.nodeValue) currentRun.push(node);
+            return;
         }
-    });
+        if (node.nodeType !== Node.ELEMENT_NODE && node !== wrapper) return;
+        if (node !== wrapper && excludedTags.has(node.tagName)) return;
+        if (node !== wrapper && (node.tagName === 'BR' || node.tagName === 'HR' || blockTags.has(node.tagName))) {
+            flushRun();
+            if (node.tagName !== 'BR' && node.tagName !== 'HR') {
+                Array.from(node.childNodes).forEach(collectRuns);
+            }
+            flushRun();
+            return;
+        }
+        Array.from(node.childNodes || []).forEach(collectRuns);
+    };
+    collectRuns(wrapper);
+    flushRun();
 
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
+    const tokenRegex = /(?:https?:\/\/|www\.)[^\s<>"'“”‘’]+|(?<![\p{L}\p{N}@_-])(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/[^\s<>"'“”‘’]*)?|(?<![\p{L}\p{N}_@])#[^\s]+/giu;
 
-    nodes.forEach(node => {
-        const text = node.nodeValue || '';
-        const fragment = document.createDocumentFragment();
-        const regex = /(?:https?:\/\/|www\.)[^\s<>"'“”‘’]+|(?<![\p{L}\p{N}@_-])(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/[^\s<>"'“”‘’]*)?|#[\p{L}\p{N}_-]+/giu;
-        let lastIndex = 0;
+    runs.forEach(nodes => {
+        const segments = [];
+        let combined = '';
+        nodes.forEach(node => {
+            const value = node.nodeValue || '';
+            if (!value) return;
+            segments.push({ node, start: combined.length, end: combined.length + value.length });
+            combined += value;
+        });
+        if (!combined) return;
+
+        const matches = [];
+        tokenRegex.lastIndex = 0;
         let match;
-
-        while ((match = regex.exec(text)) !== null) {
+        while ((match = tokenRegex.exec(combined)) !== null) {
             let token = match[0];
-            let trailing = '';
             const isUrl = /^(?:https?:\/\/|www\.)/i.test(token) || /^(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\/.*)?$/iu.test(token);
-
+            let end = match.index + token.length;
             if (isUrl) {
-                // URL末尾に続く一般的な句読点・括弧はリンクに含めない。
                 while (/[.,!?;:，．、。！？；：)\]}〉》」』】）］]$/.test(token)) {
-                    trailing = token.slice(-1) + trailing;
                     token = token.slice(0, -1);
+                    end--;
                 }
             }
-            if (!token) continue;
+            if (token) matches.push({ token, start: match.index, end, isUrl });
+            if (match[0].length === 0) tokenRegex.lastIndex++;
+        }
 
-            fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+        const locate = (offset, isEnd) => {
+            for (let i = 0; i < segments.length; i++) {
+                const segment = segments[i];
+                if (isEnd) {
+                    if (offset > segment.start && offset <= segment.end) {
+                        return { node: segment.node, offset: offset - segment.start };
+                    }
+                } else if (offset >= segment.start && offset < segment.end) {
+                    return { node: segment.node, offset: offset - segment.start };
+                }
+            }
+            return null;
+        };
+
+        // 後ろから処理することで、先に挿入したリンクが前方の文字位置に影響しない。
+        matches.reverse().forEach(item => {
+            const startPoint = locate(item.start, false);
+            const endPoint = locate(item.end, true);
+            if (!startPoint || !endPoint) return;
+            const range = document.createRange();
+            range.setStart(startPoint.node, startPoint.offset);
+            range.setEnd(endPoint.node, endPoint.offset);
 
             const link = document.createElement('a');
-            if (isUrl) {
+            if (item.isUrl) {
                 try {
-                    const parsed = new URL(/^https?:\/\//i.test(token) ? token : `https://${token}`);
-                    if (!['http:', 'https:'].includes(parsed.protocol)) {
-                        fragment.appendChild(document.createTextNode(token));
-                        if (trailing) fragment.appendChild(document.createTextNode(trailing));
-                        lastIndex = match.index + match[0].length;
-                        continue;
-                    }
+                    const parsed = new URL(/^https?:\/\//i.test(item.token) ? item.token : `https://${item.token}`);
+                    if (!['http:', 'https:'].includes(parsed.protocol)) return;
                     link.href = parsed.href;
-                } catch (_) {
-                    fragment.appendChild(document.createTextNode(token));
-                    if (trailing) fragment.appendChild(document.createTextNode(trailing));
-                    lastIndex = match.index + match[0].length;
-                    continue;
-                }
+                } catch (_) { return; }
                 link.className = 'auto-link';
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
-                link.textContent = token;
             } else {
-                const keyword = token.slice(1);
+                const keyword = item.token.slice(1);
                 link.className = 'hashtag-link';
                 link.href = `https://www.google.com/search?q=${encodeURIComponent(keyword)}`;
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
-                link.textContent = token;
                 link.setAttribute('aria-label', `${keyword}をGoogleで検索`);
             }
-
-            fragment.appendChild(link);
-            if (trailing) fragment.appendChild(document.createTextNode(trailing));
-            lastIndex = match.index + match[0].length;
-        }
-
-        if (lastIndex < text.length) {
-            fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
-        }
-        if (fragment.childNodes.length) node.parentNode.replaceChild(fragment, node);
+            // Range.extractContents() は、英字部分が span 等で分割されていても
+            // 文字装飾を保ったままリンク内へ移動できる。
+            link.appendChild(range.extractContents());
+            range.insertNode(link);
+        });
     });
 
-    // ブラウザや貼り付け元が先に <a> を生成していた場合も、
+    // ブラウザーや貼り付け元が先に <a> を生成していた場合も、
     // 自動リンクとして扱い、テーマカラー用クラスと安全な属性を付与する。
     wrapper.querySelectorAll('a').forEach(link => {
         const rawHref = (link.getAttribute('href') || '').trim();
@@ -11271,7 +11298,7 @@ if (streakDisplay) {
 }
             const now = new Date();
             const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
-            document.getElementById('current-date-display').innerText = `${now.getFullYear()}年 ${now.getMonth()+1}月${now.getDate()}日 (${weekdays[now.getDay()]})`;
+            document.getElementById('current-date-display').innerText = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 (${weekdays[now.getDay()]})`;
             renderNotifications();
             
             const sortedDiaries = getSortedDiaries();
@@ -11358,7 +11385,7 @@ document.getElementById('status-greeting').innerText = greetingText;
                 entryDate.setHours(0,0,0,0); 
                 return entryDate >= threeDaysAgo; 
             });
-            document.getElementById('recent-diaries').innerHTML = recentFiltered.length ? recentFiltered.map(d => `<div class="diary-item" onclick="openViewer(${d.id})"><div class="diary-date">${escapeHTML(d.date)}</div><div class="diary-title">${escapeHTML(d.title)}</div><div class="diary-preview">${escapeHTML(diaryPreviewText(d.content))}</div></div>`).join('') : '<p class="home-empty-state">過去3日間の日記はありません</p>';
+            document.getElementById('recent-diaries').innerHTML = recentFiltered.length ? recentFiltered.map(d => `<div class="diary-item" onclick="openViewer(${d.id})"><div class="diary-date">${escapeHTML(d.date)}</div><div class="diary-title">${escapeHTML(d.title)}</div><div class="diary-preview">${diaryPreviewHtml(d.content)}</div></div>`).join('') : '<p class="home-empty-state">過去3日間の日記はありません</p>';
 
             const flashbackContainer = document.getElementById('flashback-container');
             const flashbackCard = document.getElementById('flashback-card');
@@ -11754,16 +11781,36 @@ function normalizeSearchText(value) {
         .trim();
 }
 
-// 保存済みの検索用文字列は使わず、日記本文のHTMLから表示テキストを取り出して検索する。
+// 保存済みの検索用文字列は使わず、日記本文HTML内の全テキストノードを検索対象にする。
+// 正規表現でタグを除去すると「A < B > C」のような本文まで欠落するため、DOMとして解析する。
 function diaryContentToSearchText(value) {
-    const source = String(value ?? '')
-        .replace(/<\s*br\s*\/?\s*>/gi, ' ')
-        .replace(/<\s*\/(?:div|p|li|blockquote|h[1-6]|tr)\s*>/gi, ' ')
-        .replace(/<\s*(?:div|p|li|blockquote|h[1-6]|tr)(?:\s[^>]*)?>/gi, ' ')
-        .replace(/<[^>]*>/g, ' ');
-    const decoder = document.createElement('textarea');
-    decoder.innerHTML = source;
-    return decoder.value;
+    const source = String(value ?? '');
+    if (!source) return '';
+
+    const template = document.createElement('template');
+    template.innerHTML = source;
+
+    // 本文として表示されない要素は検索対象から除外する。
+    template.content.querySelectorAll('script, style, template, noscript').forEach(node => node.remove());
+
+    const blockTags = new Set([
+        'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DD', 'DIV', 'DL', 'DT',
+        'FIELDSET', 'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3',
+        'H4', 'H5', 'H6', 'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P',
+        'SECTION', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL'
+    ]);
+
+    const collectText = node => {
+        if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
+        if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '';
+        if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'BR') return ' ';
+
+        const isBlock = node.nodeType === Node.ELEMENT_NODE && blockTags.has(node.tagName);
+        const content = Array.from(node.childNodes, collectText).join('');
+        return isBlock ? ` ${content} ` : content;
+    };
+
+    return collectText(template.content).replace(/\s+/g, ' ').trim();
 }
 
 function getDiarySearchableText(diary) {
@@ -11899,15 +11946,86 @@ function sanitizeRichHtml(value) {
 }
 
 
-// 日記本文のプレビュー用に、HTML上の改行もテキストの改行として保持する。
+// 日記本文のプレビュー用に、HTML上の改行・段落境界を表示用テキストへ反映する。
+// 正規表現でタグを削ると本文中の「<」「>」まで誤認するため、DOMとして解析する。
 function diaryPreviewText(value) {
-    return String(value ?? '')
-        .replace(/<\s*br\s*\/?\s*>/gi, '\n')
-        .replace(/<\s*\/(?:div|p|li|blockquote|h[1-6]|tr)\s*>/gi, '\n')
-        .replace(/<\s*(?:div|p|li|blockquote|h[1-6]|tr)(?:\s[^>]*)?>/gi, '')
-        .replace(/<[^>]*>/g, '')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&#10;|&#x0*a;/gi, '\n');
+    const source = String(value ?? '');
+    if (!source) return '';
+
+    const template = document.createElement('template');
+    template.innerHTML = source;
+    template.content.querySelectorAll('script, style, template, noscript').forEach(node => node.remove());
+
+    const blockTags = new Set([
+        'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DD', 'DIV', 'DL', 'DT',
+        'FIELDSET', 'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3',
+        'H4', 'H5', 'H6', 'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P',
+        'SECTION', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL'
+    ]);
+
+    const collectText = node => {
+        if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
+        if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '';
+        if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'BR') return '\n';
+
+        const content = Array.from(node.childNodes, collectText).join('');
+        return node.nodeType === Node.ELEMENT_NODE && blockTags.has(node.tagName)
+            ? `${content}\n`
+            : content;
+    };
+
+    return collectText(template.content)
+        .replace(/\r\n?/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
+// 日記一覧専用：本文HTMLの明示的な改行（<br>・段落/ブロック境界）を
+// 実際の<br>としてプレビューへ出力する。文字列は必ずHTMLエスケープする。
+function diaryPreviewHtml(value) {
+    const source = String(value ?? '');
+    if (!source) return '';
+
+    const template = document.createElement('template');
+    template.innerHTML = source;
+    template.content.querySelectorAll('script, style, template, noscript').forEach(node => node.remove());
+
+    const blockTags = new Set([
+        'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DD', 'DIV', 'DL', 'DT',
+        'FIELDSET', 'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3',
+        'H4', 'H5', 'H6', 'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P',
+        'SECTION', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL'
+    ]);
+
+    const parts = [];
+    const addBreak = () => {
+        if (parts.length && parts[parts.length - 1] !== '<br>') parts.push('<br>');
+    };
+    const walk = node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            parts.push(escapeHTML(node.nodeValue || ''));
+            return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            if (node.tagName === 'BR') {
+                addBreak();
+                return;
+            }
+            if (['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT'].includes(node.tagName)) return;
+            const isBlock = blockTags.has(node.tagName);
+            if (isBlock) addBreak();
+            Array.from(node.childNodes).forEach(walk);
+            if (isBlock) addBreak();
+            return;
+        }
+        Array.from(node.childNodes).forEach(walk);
+    };
+
+    walk(template.content);
+    while (parts[0] === '<br>') parts.shift();
+    while (parts[parts.length - 1] === '<br>') parts.pop();
+    return parts.join('');
 }
 
 function renderDiaryList() {
@@ -11983,7 +12101,7 @@ function renderDiaryList() {
             const date = String(d.date ?? '');
             const content = String(d.content ?? '');
             const tags = Array.isArray(d.tags) ? d.tags : [];
-            const plain = diaryPreviewText(content).trim();
+            const previewHtml = diaryPreviewHtml(content);
 
             return `
             <div class="card diary-item" onclick="saveDiaryListScroll(); openViewer(${d.id})">
@@ -11992,7 +12110,7 @@ function renderDiaryList() {
                     <span>${['','😭','😡','😐','😊','🤩'][d.mood] || ''}</span>
                 </div>
                 <div class="diary-title">${escapeHTML(title)}</div>
-                <div class="diary-preview">${escapeHTML(plain)}</div>
+                <div class="diary-preview">${previewHtml}</div>
                 <div style="margin-top:5px;">${tags.map(t=>`<span class="tag-badge">${escapeHTML(t)}</span>`).join('')}</div>
             </div>
             `;
@@ -13380,6 +13498,22 @@ html body #lock-screen #pass-input:focus-visible {
 
 
 
+
+<style id="diary-list-two-line-preview-with-linebreaks">
+/* 日記一覧の本文プレビュー：実際の改行を保持し、表示は最大2行 */
+#all-diaries-list .diary-preview {
+    white-space: normal !important;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+#all-diaries-list .diary-preview br {
+    display: block;
+    content: "";
+}
+</style>
+
 </body></html>`;
 }
 function downloadHtmlFile(html,filename){const blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -13684,6 +13818,29 @@ function showRecoverySetup() {
     area.style.cursor = 'default';
     area.insertAdjacentHTML('beforeend', recoveryHtml);
 
+    // 本人確認設定の入力欄では、Enterで次の欄へ順番に移動する。
+    const setupFields = [
+        document.getElementById('setup-fix-pass'),
+        document.getElementById('setup-keyword'),
+        document.getElementById('setup-hint')
+    ].filter(Boolean);
+
+    setupFields.forEach((field, index) => {
+        field.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+
+            const nextField = setupFields[index + 1];
+            if (nextField) {
+                nextField.focus();
+            } else {
+                // 最後の入力欄では、次の操作である保存ボタンへフォーカスする。
+                const saveButton = document.querySelector('#recovery-setup-ui button[onclick="saveRecoverySettings()"]');
+                if (saveButton) saveButton.focus();
+            }
+        });
+    });
+
     const ui = document.getElementById('recovery-setup-ui');
     if (ui) {
         ui.style.opacity = '0';
@@ -13983,7 +14140,27 @@ function getMemoTabName(tabId) {
 function normalizeMemoPlainText(htmlContent) {
     const div = document.createElement('div');
     div.innerHTML = htmlContent || '';
-    return (div.textContent || div.innerText || '').replace(/\s+/g, ' ').trim();
+
+    // 編集画面で入力した改行（br・ブロック要素）を一覧プレビューにも反映する。
+    div.querySelectorAll('br').forEach(br => br.replaceWith(document.createTextNode('\n')));
+
+    const blockTags = new Set(['DIV', 'P', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+    function collectText(node) {
+        if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
+        if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '';
+
+        let text = '';
+        node.childNodes.forEach(child => { text += collectText(child); });
+        if (node.nodeType === Node.ELEMENT_NODE && blockTags.has(node.tagName)) text += '\n';
+        return text;
+    }
+
+    return collectText(div)
+        .replace(/\r\n?/g, '\n')
+        .replace(/[\t ]+\n/g, '\n')
+        .replace(/\n[\t ]+/g, '\n')
+        .replace(/^\n+|\n+$/g, '')
+        .trim();
 }
 
 function formatMemoDate(timestamp) {
@@ -14031,7 +14208,9 @@ function renderMemoPage() {
 
     empty.style.display = 'none';
     list.innerHTML = current.map(m => {
-        const preview = normalizeMemoPlainText(m.content || '');
+        // 一覧プレビューでは本文構造を変更せず、正規化したテキストの1行目だけを表示する。
+        const normalizedPreview = normalizeMemoPlainText(m.content || '');
+        const preview = normalizedPreview.split('\n', 1)[0];
         const checklist = Array.isArray(m.checklist) ? m.checklist : [];
         const done = checklist.filter(i => i && i.done).length;
         return `
@@ -14098,8 +14277,15 @@ function linkifyMemoHTML(html) {
 function removeGeneratedLinksForEditing(html) {
     const box = document.createElement('div');
     box.innerHTML = sanitizeRichHtml(html || '');
-    box.querySelectorAll('a.auto-link, a.hashtag-link').forEach(link => {
-        link.replaceWith(document.createTextNode(link.textContent || ''));
+    box.querySelectorAll('a').forEach(link => {
+        const text = link.textContent || '';
+        const href = (link.getAttribute('href') || '').trim();
+        const generatedHashtag = /^#[\p{L}\p{N}_-]+(?:（[^（）\s]*）|\([^()\s]*\))?$/u.test(text) &&
+            /^https?:\/\/(?:www\.)?google\.com\/search\?/i.test(href);
+        const generatedUrl = /^(?:(?:https?:)?\/\/|www\.)\S+$/i.test(text) && !!href;
+        if (link.classList.contains('auto-link') || link.classList.contains('hashtag-link') || generatedHashtag || generatedUrl) {
+            link.replaceWith(document.createTextNode(text));
+        }
     });
     return box.innerHTML;
 }
@@ -14425,15 +14611,62 @@ document.addEventListener('input', function(e) {
     if (e.target && e.target.id === 'memo-content') updateMemoCharCount();
 });
 document.addEventListener('paste', function(e) {
-    if (!e.target || !e.target.closest || !e.target.closest('#memo-content')) return;
-    const text = e.clipboardData && e.clipboardData.getData('text/plain');
-    if (!text || !/^https?:\/\//i.test(text.trim())) return;
+    const content = document.getElementById('memo-content');
+    if (!content || !e.target || !e.target.closest || !e.target.closest('#memo-content')) return;
+
+    const clipboard = e.clipboardData;
+    if (!clipboard) return;
+    const text = clipboard.getData('text/plain');
+    if (typeof text !== 'string' || text.length === 0) return;
+
+    // HTML全体の再代入や execCommand に頼らず、貼り付け時点の選択範囲へ直接挿入する。
+    // innerHTML の再設定はカーソル位置を失わせ、先頭へ戻る原因になる。
     e.preventDefault();
-    document.execCommand('insertText', false, text);
-    setTimeout(() => {
-        const content = document.getElementById('memo-content');
-        if (content) { content.innerHTML = removeGeneratedLinksForEditing(content.innerHTML); updateMemoCharCount(); }
-    }, 0);
+    const selection = window.getSelection();
+    let range = null;
+    if (selection && selection.rangeCount > 0) {
+        const currentRange = selection.getRangeAt(0);
+        const startNode = currentRange.startContainer;
+        const endNode = currentRange.endContainer;
+        if (content.contains(startNode) && content.contains(endNode)) {
+            range = currentRange.cloneRange();
+        }
+    }
+
+    // 選択範囲が取得できない場合も、先頭ではなく本文末尾へ挿入する。
+    if (!range) {
+        range = document.createRange();
+        range.selectNodeContents(content);
+        range.collapse(false);
+    }
+
+    range.deleteContents();
+    const fragment = document.createDocumentFragment();
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    lines.forEach((line, index) => {
+        if (index > 0) fragment.appendChild(document.createElement('br'));
+        if (line.length) fragment.appendChild(document.createTextNode(line));
+    });
+
+    const lastInsertedNode = fragment.lastChild;
+    range.insertNode(fragment);
+    if (lastInsertedNode) {
+        range.setStartAfter(lastInsertedNode);
+    } else {
+        range.collapse(true);
+    }
+    range.collapse(true);
+    if (selection) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+
+    content.dispatchEvent(new InputEvent('input', {
+        bubbles: true,
+        inputType: 'insertFromPaste',
+        data: text
+    }));
+    updateMemoCharCount();
 });
 
 function renderAll() { renderDashboard(); renderDiaryList(); renderCalendar(); renderGallery(); renderTags(); renderBookmarkList(); renderMemoPage(); }
@@ -15566,6 +15799,9 @@ html body #view-calendar #selected-day-entries .diary-item {
     }
     function persistEditorDraft() {
         try {
+            // IME変換中の未確定文字列は確定扱いで保存しない。
+            // 直前の有効な下書きがあれば保持し、compositionend後の入力で更新する。
+            if (imeComposing) return false;
             const draft = buildDraft();
             if (!draft) return false;
             const serialized = JSON.stringify(draft);
@@ -15616,7 +15852,7 @@ html body #view-calendar #selected-day-entries .diary-item {
         return screenHidden || !lock || lock.classList.contains('hidden');
     }
     function restoreEditorDraft() {
-        if (draftRestored || restoringDraft || !appIsUnlocked()) return false;
+        if (draftRestored || restoringDraft || !appIsUnlocked() || activeEditorKind()) return false;
         const draft = readEditorDraft();
         if (!draft) { draftRestored = true; return false; }
         // 認証・DB読み込みが完了してから呼ばれる switchTab の後でのみ復元する。
@@ -15822,6 +16058,21 @@ html body #view-calendar #selected-day-entries .diary-item {
     }
 })();
 </script>
+
+
+<style id="home-recent-diaries-two-line-explicit-breaks">
+/* ホーム画面「最近の日記」も、本文に入力された明示的な改行を保持して最大2行表示 */
+#recent-diaries .diary-preview {
+    white-space: normal !important;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+#recent-diaries .diary-preview br {
+    display: block;
+}
+</style>
 
 </body>
 
