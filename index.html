@@ -4991,12 +4991,12 @@ html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
 </head>
 <body class="font-standard">
 <div id="lock-screen">
-<div class="lock-brand" aria-label="で じ 帖 DEJICHO・OFFLINE DIARY">
+<div class="lock-brand hidden" id="lock-brand" aria-label="で じ 帖 DEJICHO・OFFLINE DIARY">
 <div class="lock-brand-main">で じ 帖</div>
 <div class="lock-brand-sub">DEJICHO・OFFLINE DIARY</div>
 </div>
-<div class="lock-credit" aria-label="northern maiko / 北の舞妓さん"><div class="lock-credit-main">northern maiko / 北の舞妓さん</div></div>
-<div class="lock-container" id="lock-standard">
+<div class="lock-credit hidden" id="lock-credit" aria-label="northern maiko / 北の舞妓さん"><div class="lock-credit-main">northern maiko / 北の舞妓さん</div></div>
+<div class="lock-container hidden" id="lock-standard">
 <i data-lucide="lock" style="width: 48px; height: 48px; color: var(--primary-color);"></i>
 <h2 id="lock-title">パスコードを入力</h2>
 <p id="lock-msg">※アプリを保護しています</p>
@@ -8390,8 +8390,10 @@ window.onload = async () => {
             const select = document.getElementById('startup-password-select');
 
             if (!hasPrimaryAuth()) {
-                // 初期設定時は必ずロック画面を最前面に戻し、通常の入力画面を表示する。
+                // 認証状態の判定が終わった時点で、ブランド・開発者名・初期設定画面を同時に表示する。
                 lockScreen.style.transform = '';
+                document.getElementById('lock-brand')?.classList.remove('hidden');
+                document.getElementById('lock-credit')?.classList.remove('hidden');
                 document.getElementById('lock-standard')?.classList.remove('hidden');
                 document.getElementById('lock-recovery')?.classList.add('hidden');
                 document.getElementById('lock-title').innerText = '初期パスコード設定';
@@ -8401,6 +8403,18 @@ window.onload = async () => {
                 if (select) select.value = 'required';
                 return;
             }
+
+            // 既存ユーザーの場合のみ、認証情報の読み込み完了後に通常ログイン画面を表示する。
+            const standardLock = document.getElementById('lock-standard');
+            // ブランド・開発者名・ログイン画面を同じタイミングで表示する。
+            document.getElementById('lock-brand')?.classList.remove('hidden');
+            document.getElementById('lock-credit')?.classList.remove('hidden');
+            standardLock?.classList.remove('hidden');
+            document.getElementById('lock-recovery')?.classList.add('hidden');
+            document.getElementById('first-setup-msg')?.classList.add('hidden');
+            document.getElementById('forget-trigger')?.classList.remove('hidden');
+            document.getElementById('lock-title').innerText = 'パスコードを入力';
+            document.getElementById('lock-msg').innerText = '※アプリを保護しています';
 
             const requireAtStartup = config.startupPasswordRequired !== false;
             if (select) select.value = requireAtStartup ? 'required' : 'skip';
