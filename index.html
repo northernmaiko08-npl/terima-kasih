@@ -5915,7 +5915,7 @@ html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.6.8 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.6.9 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -8339,6 +8339,8 @@ window.onload = async () => {
     // 画面表示に不要なストレージ保護・容量確認・バックアップ再接続は、
     // 初回描画を待たせないようバックグラウンドで実行する。
     await loadData();
+    // 自動下書き復元がDB未読込の状態で走らないよう、データ準備完了を明示する。
+    window.__dejichoUserDataReady = true;
     // 通常の予定・バックアップ通知はデータ読み込み後に更新する。
     renderNotifications();
     // 起動しただけで過去の予定を削除しない。予定の削除はユーザー操作時のみ行う。
@@ -8477,6 +8479,13 @@ window.onload = async () => {
                         config.supportIntroShown = true;
                         await saveConfig();
                     }
+                    // ログインによる画面遷移では、未保存確認だけを抑止し、下書きは保持する。
+                    // 遷移直前に既存の一時保存関数で同期保存し、遷移ラッパーへ理由を明示する。
+                    if (typeof window.__dejichoPersistEditorDraft === 'function') {
+                        window.__dejichoPersistEditorDraft();
+                    }
+                    window.__dejichoLoginTransition = true;
+                    bypassUnsavedEditorGuard = true;
                     switchTab(showSupportOnFirstLogin ? 'about' : 'home');
                     window.scrollTo(0, 0);
                     return;
@@ -8499,6 +8508,13 @@ window.onload = async () => {
                         config.supportIntroShown = true;
                         await saveConfig();
                     }
+                    // ログインによる画面遷移では、未保存確認だけを抑止し、下書きは保持する。
+                    // 遷移直前に既存の一時保存関数で同期保存し、遷移ラッパーへ理由を明示する。
+                    if (typeof window.__dejichoPersistEditorDraft === 'function') {
+                        window.__dejichoPersistEditorDraft();
+                    }
+                    window.__dejichoLoginTransition = true;
+                    bypassUnsavedEditorGuard = true;
                     switchTab(showSupportOnFirstLogin ? 'about' : 'home');
                     window.scrollTo(0, 0);
                 } else {
@@ -8762,6 +8778,9 @@ function hasUnsavedEditorChanges() {
     return Object.keys(now).some(k => now[k] !== s[k]);
 }
 function confirmEditorLeave(destination = 'page') {
+    // 認証直後の復元処理中は、復元先を開くための内部遷移を確認対象にしない。
+    // このフラグはログイン遷移ラッパーが復元処理の完了後に解除する。
+    if (window.__dejichoLoginTransition === true) return true;
     if (!hasUnsavedEditorChanges()) return true;
     if (editorNavigationPromptOpen) return false;
     editorNavigationPromptOpen = true;
@@ -15897,10 +15916,13 @@ html body #view-calendar #selected-day-entries .diary-item {
         } catch (error) { return null; }
     }
     function appIsUnlocked() {
-        const lock = document.getElementById('lock-standard');
+        // ロック画面が非表示でも、ユーザーデータ読込前は復元してはいけない。
+        // 特に起動パスコード省略時は、checkSecurity() が loadData() より先に
+        // ロック画面を閉じるため、データ準備完了フラグも必須にする。
+        if (window.__dejichoUserDataReady !== true) return false;
         const lockScreen = document.getElementById('lock-screen');
-        const screenHidden = !lockScreen || String(lockScreen.style.transform || '').includes('translateY(-100%)');
-        return screenHidden || !lock || lock.classList.contains('hidden');
+        if (!lockScreen) return true;
+        return String(lockScreen.style.transform || '').includes('translateY(-100%)');
     }
     function restoreEditorDraft() {
         if (draftRestored || restoringDraft || !appIsUnlocked() || activeEditorKind()) return false;
@@ -16025,11 +16047,26 @@ html body #view-calendar #selected-day-entries .diary-item {
             const resolvedTarget = tabId === 'lastTabId' && typeof lastTabId !== 'undefined' ? lastTabId : tabId;
             const leavingEditor = before && (before.id === 'view-editor' || before.id === 'view-memo-editor')
                 && resolvedTarget !== 'editor' && resolvedTarget !== 'memo-editor';
+            // ログイン処理由来の遷移かどうかを、画面表示状態ではなく明示フラグで判定する。
+            // フラグは switchTab の中だけで解除せず、下書き復元が終わるまで維持する。
+            // openEditor/openMemoEditor 側にも確認処理があるため、復元中の内部遷移も抑止する。
+            const isLoginTransition = window.__dejichoLoginTransition === true;
+            if (isLoginTransition && readEditorDraft()) draftRestored = false;
             const result = originalSwitchTab.apply(this, arguments);
             const after = document.querySelector('.view.active');
-            if (leavingEditor && after !== before) clearEditorDraft();
-            if (!restoringDraft && !draftRestored && appIsUnlocked()) {
-                // unlockApp() が switchTab('home'/'about') を呼ぶのは、認証とDB準備完了後。
+            // ログイン時は下書きを保持。それ以外の通常遷移では従来どおり破棄する。
+            if (leavingEditor && after !== before && !isLoginTransition) clearEditorDraft();
+            if (isLoginTransition) {
+                // 認証・DB読込完了後の画面切替を受けて、既存の復元処理を一度だけ実行。
+                // 復元中に openEditor が確認処理を通っても、ログインフラグで抑止される。
+                setTimeout(() => {
+                    try {
+                        if (!restoringDraft && !draftRestored && appIsUnlocked()) restoreEditorDraft();
+                    } finally {
+                        window.__dejichoLoginTransition = false;
+                    }
+                }, 0);
+            } else if (!restoringDraft && !draftRestored && appIsUnlocked()) {
                 setTimeout(() => restoreEditorDraft(), 0);
             }
             return result;
