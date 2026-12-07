@@ -1,3 +1,3 @@
 # terima-kasih
 Dedicated to My Beloved Dog, Poteto.
-Japanese Language Only...
+<br>(Japanese Language Only...)
