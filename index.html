@@ -5915,7 +5915,7 @@ html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.6.9 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.6.10 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -8870,8 +8870,34 @@ function switchTab(tabId) {
     const targetView = document.getElementById(`view-${targetId}`);
     if (targetView) {
         targetView.classList.add('active');
+
+        // 既存の .view の fadeIn と同じ動きを、表示のたびに Web Animations API で再生する。
+        // inline style の none → 空文字の切り替えは同一フレーム内で相殺される場合があるため使わない。
+        const playViewEnterAnimation = (view) => {
+            if (!view) return;
+            if (typeof view.animate === 'function') {
+                view.animate(
+                    [
+                        { opacity: 0, transform: 'translateY(10px)' },
+                        { opacity: 1, transform: 'translateY(0)' }
+                    ],
+                    { duration: 300, easing: 'ease', fill: 'both' }
+                );
+            }
+        };
+        playViewEnterAnimation(targetView);
     } else {
-        document.getElementById('view-home').classList.add('active');
+        const homeView = document.getElementById('view-home');
+        homeView.classList.add('active');
+        if (typeof homeView.animate === 'function') {
+            homeView.animate(
+                [
+                    { opacity: 0, transform: 'translateY(10px)' },
+                    { opacity: 1, transform: 'translateY(0)' }
+                ],
+                { duration: 300, easing: 'ease', fill: 'both' }
+            );
+        }
     }
 
     if (
