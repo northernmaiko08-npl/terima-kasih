@@ -3730,9 +3730,12 @@ html body #view-editor #diary-content.diary-content-empty::before {
   let updatePromptShown = false;
   let updateAccepted = false;
   let reloadStarted = false;
-  let baselineHtml = null;
+  let pendingHtmlHash = null;
   let lastHtmlCheck = 0;
   let htmlCheckRunning = false;
+
+  const HTML_CHECK_TIMEOUT_MS = 8000;
+  const UPDATE_STATE_CACHE = 'dejicho-update-state-v1';
 
   function reloadOnce() {
     if (reloadStarted) return;
@@ -3749,8 +3752,6 @@ html body #view-editor #diary-content.diary-content-empty::before {
 
     updateAccepted = true;
     waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-
-    // controllerchange が届かない環境でも更新画面から抜けられるようにする。
     window.setTimeout(() => {
       if (updateAccepted) {
         updateAccepted = false;
@@ -3759,28 +3760,25 @@ html body #view-editor #diary-content.diary-content-empty::before {
     }, 10000);
   }
 
-  function notifyUpdate() {
-    if (updatePromptShown) return;
-    if (!navigator.serviceWorker.controller) return;
-
-    updatePromptShown = true;
-    // alert() はChrome標準のサイト名付きダイアログを表示する。
-    window.alert('でじ帖の新しいバージョンが公開されました。更新するため、ページを再読み込みします。保存されたデータは新しいバージョンへそのまま移行します。');
-    activateWaitingWorkerOrReload();
+  function getUpdateStateUrl() {
+    return new URL('__dejicho_update_state__', registrationRef.scope).href;
   }
 
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    // 更新を承認したこのタブだけを再読み込みする。
-    if (updateAccepted) {
-      updateAccepted = false;
-      reloadOnce();
-    }
-  });
+  async function readAcceptedHtmlHash() {
+    if (!('caches' in window)) return null;
+    const cache = await caches.open(UPDATE_STATE_CACHE);
+    const response = await cache.match(getUpdateStateUrl());
+    return response ? (await response.text()).trim() : null;
+  }
 
-  const HTML_CHECK_TIMEOUT_MS = 8000;
+  async function saveAcceptedHtmlHash(hash) {
+    if (!hash || !('caches' in window)) return;
+    const cache = await caches.open(UPDATE_STATE_CACHE);
+    await cache.put(getUpdateStateUrl(), new Response(hash, {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    }));
+  }
 
-  // 通信開始から本文読み込み完了までをタイムアウト対象にする。
-  // AbortControllerにより、応答待ち・本文受信待ちのどちらも中断できる。
   async function fetchWithTimeout(url, options, timeoutMs = HTML_CHECK_TIMEOUT_MS) {
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -3798,12 +3796,9 @@ html body #view-editor #diary-content.diary-content-empty::before {
   async function fetchCurrentHtml() {
     const indexUrl = new URL('index.html', registrationRef.scope);
     indexUrl.searchParams.set('__dejicho_update_check', String(Date.now()));
-
-    // 公開中のHTML本文を取得して比較する。ETag等の有無に左右されない。
     const result = await fetchWithTimeout(indexUrl.href, {
       method: 'GET',
-      // ブラウザ側のHTTPキャッシュを使わず、公開中のHTMLを毎回取り直す。
-      cache: 'reload',
+      cache: 'no-store',
       credentials: 'same-origin',
       headers: {
         'Cache-Control': 'no-cache',
@@ -3816,10 +3811,13 @@ html body #view-editor #diary-content.diary-content-empty::before {
     return result.body ?? '';
   }
 
+  async function hashHtml(html) {
+    const bytes = new TextEncoder().encode(html);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
   async function getLoadedHtmlBaseline() {
-    // 現在のService Workerが使うアプリキャッシュから、表示中ページのHTMLを取得する。
-    // caches.match() 全体検索だと別キャッシュの古いHTMLを拾う可能性があるため、
-    // このアプリのキャッシュだけを明示して検索する。
     try {
       if (!('caches' in window)) return null;
       const cache = await caches.open('dejicho-app-v2');
@@ -3840,25 +3838,60 @@ html body #view-editor #diary-content.diary-content-empty::before {
     return null;
   }
 
+  async function getLatestHtmlHash() {
+    return await hashHtml(await fetchCurrentHtml());
+  }
+
+  async function notifyUpdate(versionHash = null) {
+    if (updatePromptShown || !navigator.serviceWorker.controller) return;
+    updatePromptShown = true;
+    window.alert('でじ帖の新しいバージョンが公開されました。更新するため、ページを再読み込みします。');
+
+    // OKを押した時点の最新版を永続保存し、次回起動時に同じ通知を繰り返さない。
+    try {
+      const acceptedHash = versionHash || await getLatestHtmlHash();
+      await saveAcceptedHtmlHash(acceptedHash);
+    } catch (error) {
+      console.warn('更新済みバージョンの保存を保留しました:', error);
+    }
+    activateWaitingWorkerOrReload();
+  }
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (updateAccepted) {
+      updateAccepted = false;
+      reloadOnce();
+    }
+  });
+
   async function checkHtmlUpdate() {
     if (htmlCheckRunning || updatePromptShown || !registrationRef) return;
     htmlCheckRunning = true;
     lastHtmlCheck = Date.now();
     try {
       const latestHtml = await fetchCurrentHtml();
-      if (baselineHtml === null) {
-        // 表示中ページのHTMLを取得できない場合、最新版を基準にしてしまうと
-        // すでに公開済みの更新を見落とすため、基準が取れるまで次回確認へ回す。
+      const latestHash = await hashHtml(latestHtml);
+      const acceptedHash = await readAcceptedHtmlHash();
+
+      if (acceptedHash === null) {
+        // 既存利用者の初回移行時は、旧アプリキャッシュが残っていれば比較に使う。
         const loadedHtml = await getLoadedHtmlBaseline();
-        if (loadedHtml === null) {
-          console.warn('更新確認の基準となるHTMLがまだ取得できません。次回の確認で再試行します。');
-          return;
+        if (loadedHtml !== null) {
+          const loadedHash = await hashHtml(loadedHtml);
+          if (loadedHash !== latestHash) {
+            pendingHtmlHash = latestHash;
+            await notifyUpdate(latestHash);
+            return;
+          }
         }
-        baselineHtml = loadedHtml;
+        // 初回だけ現在の公開版を基準として保存。以降はアプリ終了後もこの値を保持する。
+        await saveAcceptedHtmlHash(latestHash);
+        return;
       }
 
-      if (latestHtml !== baselineHtml) {
-        notifyUpdate();
+      if (latestHash !== acceptedHash) {
+        pendingHtmlHash = latestHash;
+        await notifyUpdate(latestHash);
       }
     } catch (error) {
       console.warn('HTMLの更新確認を保留しました:', error);
@@ -3873,9 +3906,9 @@ html body #view-editor #diary-content.diary-content-empty::before {
         updateViaCache: 'none'
       });
 
-      // Service Worker自体が更新された場合も同じChrome標準ダイアログで案内する。
+      // Service Worker自体の更新も検知し、承認時に現在のHTMLバージョンを保存する。
       if (registrationRef.waiting && navigator.serviceWorker.controller) {
-        notifyUpdate();
+        await notifyUpdate();
       }
 
       registrationRef.addEventListener('updatefound', () => {
@@ -3888,7 +3921,7 @@ html body #view-editor #diary-content.diary-content-empty::before {
         });
       });
 
-      // sw.jsを変更しなくても、公開中の index.html の内容を定期比較する。
+      // 起動時に永続保存済みのバージョンと公開版を比較する。
       await checkHtmlUpdate();
       window.setInterval(() => {
         if (document.visibilityState === 'visible' && Date.now() - lastHtmlCheck >= 10 * 60 * 1000) {
@@ -3902,7 +3935,6 @@ html body #view-editor #diary-content.diary-content-empty::before {
         }
       });
 
-      // sw.jsの変更も引き続き検知する。HTMLだけの更新には依存しない。
       await registrationRef.update();
     } catch (error) {
       console.warn('Service Workerの登録・更新確認を保留しました:', error);
@@ -6117,7 +6149,7 @@ body #backup-destination-setup-ui {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.7.0 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.7.2 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
