@@ -48,8 +48,17 @@ const lucideSVGs = {
 };
 
 
-function createIcons() {
-    document.querySelectorAll('[data-lucide]').forEach(el => {
+function createIcons(root = document) {
+    // 画面遷移時は対象ビュー内だけを走査し、全画面の再スキャンを避ける。
+    const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+    if (scope.matches && scope.matches('[data-lucide]')) {
+        const name = scope.getAttribute('data-lucide');
+        if (lucideSVGs[name]) {
+            scope.innerHTML = lucideSVGs[name];
+            scope.removeAttribute('data-lucide');
+        }
+    }
+    scope.querySelectorAll('[data-lucide]').forEach(el => {
         const name = el.getAttribute('data-lucide');
         if (lucideSVGs[name]) {
             el.innerHTML = lucideSVGs[name];
@@ -1946,7 +1955,7 @@ body[data-theme="cosmos"] {
 }
         .view {
             display: none;
-            animation: fadeIn 0.3s ease;
+            animation: fadeIn 0.15s ease-out;
         }
         .view.active {
             display: block;
@@ -4981,13 +4990,36 @@ html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
 </style>
 
 
-<style id="dejicho-viewer-first-paint-optimization">
-/* 日記閲覧画面だけ共通のフェードインを無効化し、本文の初回表示を遅らせない。 */
+<style id="dejicho-viewer-support-transition-animation">
+/* 閲覧ページとサポートページにも、他のページと同じ軽量な遷移アニメーションを適用する。 */
 #view-viewer {
-    animation: none !important;
+    animation: fadeIn 0.2s ease-out both !important;
+}
+#view-about {
+    animation: fadeIn 0.28s ease-out both !important;
+}
+/* サポートページは表示切替後に専用クラスで確実にアニメーションを開始する。 */
+#view-about.view.active.support-page-enter {
+    animation: fadeIn 0.28s ease-out both !important;
 }
 </style>
 
+
+<style id="dejicho-interaction-animation-230ms">
+/* 操作に伴うUIのトランジション時間を230msに統一。常時ループする演出には適用しない。 */
+/* パスコード解除（#lock-screen）とサポートページの遷移は個別設定を維持する。 */
+body *:not(#lock-screen) { transition-duration: 230ms !important; }
+/* ページ切替など、操作によって開始する有限アニメーション。サポートページは除外。 */
+body .view:not(#view-about),
+body .tag-selection-transition,
+body .notification-bar,
+body .mood-btn.active,
+body .tab-item.active,
+body #recovery-setup-ui,
+body #backup-destination-setup-ui {
+    animation-duration: 230ms !important;
+}
+</style>
 </head>
 <body class="font-standard">
 <div id="lock-screen">
@@ -5915,7 +5947,7 @@ html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.6.10 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.6.11 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -6161,15 +6193,25 @@ html body[data-theme="night"] .memo-editor-tools button.tool-btn.active {
 
         // 自動バックアップが「設定されている」だけでなく、現在この端末から
         // 実際に保存先へアクセスできる状態かを確認する。
+        // 設定画面を開いた際、手動バックアップUIと状態表示が同時に
+        // 同じFileSystemHandleへ問い合わせないよう、進行中の確認だけ共有する。
+        let automaticBackupPermissionCheck = null;
+        async function queryAutomaticBackupPermission(handle) {
+            if (!handle || typeof handle.queryPermission !== 'function') return 'denied';
+            if (!automaticBackupPermissionCheck) {
+                automaticBackupPermissionCheck = Promise.resolve()
+                    .then(() => handle.queryPermission({ mode: 'readwrite' }))
+                    .finally(() => { automaticBackupPermissionCheck = null; });
+            }
+            return automaticBackupPermissionCheck;
+        }
+
         async function isAutomaticBackupUsable() {
             if (!hasAutomaticBackupConfigured()) return false;
-
             const handle = config.backupFileHandle;
             if (typeof handle.queryPermission !== 'function') return false;
-
             try {
-                const permission = await handle.queryPermission({ mode: 'readwrite' });
-                return permission === 'granted';
+                return (await queryAutomaticBackupPermission(handle)) === 'granted';
             } catch (error) {
                 console.warn('自動バックアップのアクセス権確認に失敗しました:', error);
                 return false;
@@ -6538,7 +6580,7 @@ if (config.hasUnlockedMaster) {
             const handle=config.backupFileHandle;
             if(!handle||typeof handle.queryPermission!=='function'){statusEl.textContent='未設定';statusEl.className='storage-status-value storage-status-warning';lastEl.textContent='—';return;}
             try{
-                const permission=await handle.queryPermission({mode:'readwrite'});
+                const permission=await queryAutomaticBackupPermission(handle);
                 if(permission!=='granted'){statusEl.textContent='再接続待機中';statusEl.className='storage-status-value storage-status-warning';}
                 else if(config.backupSyncStatus==='error'){statusEl.textContent='再接続が必要です';statusEl.className='storage-status-value storage-status-warning';}
                 else if(permission==='granted'&&config.backupSyncStatus==='ok'){statusEl.textContent='最新';statusEl.className='storage-status-value storage-status-good';}
@@ -7135,6 +7177,10 @@ function isInstalledPWA(){
 
         // IndexedDBに保存されている暗号化済みレコードを1件ずつ計測して合計する。
         // 個別サイズは削除時の差し引き計算にのみ使用し、画面には表示しない。
+        let savedUserDataBytesCache = null;
+        let savedUserDataBytesCacheAt = 0;
+        let storageUsageMeasureRequestId = 0;
+
         async function calculateSavedUserDataBytes() {
             if (!db) await initDB();
             const storeNames = ['diaries', 'schedules', 'memos'];
@@ -7153,7 +7199,10 @@ function isInstalledPWA(){
                 });
                 records.forEach(record => { totalBytes += calculateStoredRecordBytes(record); });
             }
-            return { totalBytes };
+            const result = { totalBytes };
+            savedUserDataBytesCache = result;
+            savedUserDataBytesCacheAt = Date.now();
+            return result;
         }
 
         function formatSavedDataBytes(bytes) {
@@ -7215,9 +7264,37 @@ function isInstalledPWA(){
 
                 if (typeof navigator.storage.estimate === 'function') {
                     const estimate = await navigator.storage.estimate();
-                    const savedData = await calculateSavedUserDataBytes();
-                    usageEl.textContent = formatSavedDataBytes(savedData.totalBytes);
-                        quotaEl.textContent = formatSavedDataBytes(Number(estimate.quota || 0));
+                    quotaEl.textContent = formatSavedDataBytes(Number(estimate.quota || 0));
+
+                    // IndexedDB全件走査とJSON化は、画面表示を優先してアイドル時に実行する。
+                    const cacheIsFresh = savedUserDataBytesCache &&
+                        Date.now() - savedUserDataBytesCacheAt < 30000;
+                    if (cacheIsFresh) {
+                        usageEl.textContent = formatSavedDataBytes(savedUserDataBytesCache.totalBytes);
+                    } else {
+                        usageEl.textContent = '計測中…';
+                        const requestId = ++storageUsageMeasureRequestId;
+                        const runMeasurement = () => {
+                            if (requestId !== storageUsageMeasureRequestId) return;
+                            calculateSavedUserDataBytes().then(savedData => {
+                                if (requestId === storageUsageMeasureRequestId &&
+                                    document.getElementById('view-settings')?.classList.contains('active')) {
+                                    usageEl.textContent = formatSavedDataBytes(savedData.totalBytes);
+                                }
+                            }).catch(error => {
+                                console.warn('保存済みデータ容量の計測に失敗しました:', error);
+                                if (requestId === storageUsageMeasureRequestId &&
+                                    document.getElementById('view-settings')?.classList.contains('active')) {
+                                    usageEl.textContent = '確認できません';
+                                }
+                            });
+                        };
+                        if (typeof window.requestIdleCallback === 'function') {
+                            window.requestIdleCallback(runMeasurement, { timeout: 1800 });
+                        } else {
+                            setTimeout(runMeasurement, 350);
+                        }
+                    }
                 }
             } catch (error) {
                 console.warn('ストレージ保護状態の表示に失敗しました:', error);
@@ -8837,6 +8914,9 @@ function switchTab(tabId) {
     const targetId = (tabId === 'lastTabId') ? lastTabId : tabId;
     const current = document.querySelector('.view.active');
     const target = document.getElementById(`view-${targetId}`);
+
+    // 表示中の画面が再指定された場合は、確認・再描画・アニメーションを行わない。
+    if (current && target && current === target) return;
     const leavingEditor = current && target && current !== target &&
         (current.id === 'view-editor' || current.id === 'view-memo-editor');
     if (!bypassUnsavedEditorGuard && leavingEditor && !confirmEditorLeave('page')) return;
@@ -8858,7 +8938,9 @@ function switchTab(tabId) {
     }
 
     if (targetId !== 'editor' && targetId !== 'memo-editor') pendingEditorSnapshot = null;
-    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    // 画面遷移時は、表示状態が残った別ビューも含めてすべて非表示にする。
+    // 元の動作を維持し、常に表示中のビューを1つだけにする。
+    document.querySelectorAll('.view.active').forEach(view => view.classList.remove('active'));
     
     if (targetId !== 'calendar') {
         const entriesContainer = document.getElementById('selected-day-entries');
@@ -8869,35 +8951,26 @@ function switchTab(tabId) {
 
     const targetView = document.getElementById(`view-${targetId}`);
     if (targetView) {
+        // サポートページは、非表示状態で付与済みのCSSアニメーションに依存せず、
+        // active化と同時に専用クラスを付けて遷移アニメーションを確実に開始する。
+        if (targetId === 'about') {
+            targetView.classList.remove('support-page-enter');
+            targetView.classList.add('support-page-enter');
+        }
         targetView.classList.add('active');
+        if (targetId === 'about') {
+            targetView.addEventListener('animationend', function onSupportPageAnimationEnd(event) {
+                if (event.target !== targetView) return;
+                targetView.classList.remove('support-page-enter');
+                targetView.removeEventListener('animationend', onSupportPageAnimationEnd);
+            });
+        }
 
-        // 既存の .view の fadeIn と同じ動きを、表示のたびに Web Animations API で再生する。
-        // inline style の none → 空文字の切り替えは同一フレーム内で相殺される場合があるため使わない。
-        const playViewEnterAnimation = (view) => {
-            if (!view) return;
-            if (typeof view.animate === 'function') {
-                view.animate(
-                    [
-                        { opacity: 0, transform: 'translateY(10px)' },
-                        { opacity: 1, transform: 'translateY(0)' }
-                    ],
-                    { duration: 300, easing: 'ease', fill: 'both' }
-                );
-            }
-        };
-        playViewEnterAnimation(targetView);
+        // 画面遷移アニメーションはCSS側に一本化する。
+        // Web Animations APIとの二重実行を避け、ページ表示時の負荷を抑える。
     } else {
         const homeView = document.getElementById('view-home');
         homeView.classList.add('active');
-        if (typeof homeView.animate === 'function') {
-            homeView.animate(
-                [
-                    { opacity: 0, transform: 'translateY(10px)' },
-                    { opacity: 1, transform: 'translateY(0)' }
-                ],
-                { duration: 300, easing: 'ease', fill: 'both' }
-            );
-        }
     }
 
     if (
@@ -8925,10 +8998,12 @@ function switchTab(tabId) {
         window.scrollTo(0, 0);
     }
 
-    document.querySelectorAll('.tab-item').forEach(i => i.classList.remove('active'));
+    const activeTabItem = document.querySelector('.tab-item.active');
+    if (activeTabItem) activeTabItem.classList.remove('active');
     const targetIndex = mainTabs.indexOf(targetId);
     if (targetIndex !== -1) {
-        document.querySelectorAll('.tab-item')[targetIndex].classList.add('active');
+        const tabItems = document.querySelectorAll('.tab-item');
+        if (tabItems[targetIndex]) tabItems[targetIndex].classList.add('active');
     }
 
     const titles = { 
@@ -9015,7 +9090,7 @@ function switchTab(tabId) {
     }
     
     document.getElementById('fab-menu').classList.remove('active');
-    createIcons();
+    createIcons(targetView || document.getElementById('view-home'));
 
     // 目的の画面が切り替わった後に、保留中のテーマ解放通知を表示する。
     flushThemeUnlockNotices();
@@ -9069,6 +9144,12 @@ function openEditor(type = 'diary', id = null) {
     if (activeView && (activeView.id === 'view-editor' || activeView.id === 'view-memo-editor')) {
         if (!confirmEditorLeave('page')) return false;
     }
+
+    // 日記編集と予定編集を切り替える場合も、万年筆メニューを必ず閉じる。
+    // 未保存確認でキャンセルされた場合は、メニューの状態を変更しない。
+    const fabMenu = document.getElementById('fab-menu');
+    if (fabMenu) fabMenu.classList.remove('active');
+
     const activeViewId = activeView ? activeView.id.replace('view-', '') : '';
     editorReturnViewId = (activeViewId && activeViewId !== 'editor') ? activeViewId : (lastTabId || 'home');
 
@@ -9392,7 +9473,27 @@ else if (diffDays === 183) dayText = "6ヶ月後に";
 
         function toggleFabMenu() {
             const menu = document.getElementById('fab-menu');
-            if (menu) menu.classList.toggle('active');
+            if (!menu) return;
+
+            // メニュー開閉時のスクロール位置の変動を抑え、固定タスクバーの表示位置を維持する。
+            const main = document.getElementById('app-main');
+            const scrollElement = document.scrollingElement;
+            const mainScrollTop = main ? main.scrollTop : null;
+            const pageScrollTop = scrollElement ? scrollElement.scrollTop : null;
+            const pageScrollLeft = scrollElement ? scrollElement.scrollLeft : null;
+
+            menu.classList.toggle('active');
+
+            // レイアウト反映後に、開閉前から変化した場合だけ元の位置へ戻す。
+            requestAnimationFrame(() => {
+                if (main && mainScrollTop !== null && main.scrollTop !== mainScrollTop) {
+                    main.scrollTop = mainScrollTop;
+                }
+                if (scrollElement && pageScrollTop !== null &&
+                    (scrollElement.scrollTop !== pageScrollTop || scrollElement.scrollLeft !== pageScrollLeft)) {
+                    scrollElement.scrollTo(pageScrollLeft, pageScrollTop);
+                }
+            });
         }
 
         // 万年筆メニューは、メニュー／ボタン以外をクリック・タップしたら閉じる。
@@ -11805,6 +11906,19 @@ function renderSchedules() {
                 : {})
     };
 
+    // 同じデータ・設定のグラフは再描画せず、ホーム再訪時のChart.js更新負荷を抑える。
+    const chartRenderSignature = JSON.stringify({
+        type: config.chartType,
+        period,
+        data: chartData,
+        options: chartOptions
+    });
+    if (window.myChart && window.myChart.config.type === config.chartType &&
+        window.__dejichoMoodChartSignature === chartRenderSignature) {
+        updateChartPeriodSummary(period, periodDiaries.length);
+        return;
+    }
+
     // 期間変更・データ変更では既存Chartを更新して、毎回destroy→newする重い処理を避ける。
     // グラフ種類を変更した場合だけ再生成する。
     if (window.myChart && window.myChart.config.type === config.chartType) {
@@ -11823,6 +11937,7 @@ function renderSchedules() {
             options: chartOptions
         });
     }
+    window.__dejichoMoodChartSignature = chartRenderSignature;
 
     updateChartPeriodSummary(period, periodDiaries.length);
 }
