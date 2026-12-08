@@ -3845,7 +3845,7 @@ html body #view-editor #diary-content.diary-content-empty::before {
   async function notifyUpdate(versionHash = null) {
     if (updatePromptShown || !navigator.serviceWorker.controller) return;
     updatePromptShown = true;
-    window.alert('でじ帖の新しいバージョンが公開されました。更新するため、ページを再読み込みします。');
+    window.alert('でじ帖の新しいバージョンが公開されました。更新するため、ページを再読み込みします。保存されているデータはそのまま新しいバージョンへ移行されます。');
 
     // OKを押した時点の最新版を永続保存し、次回起動時に同じ通知を繰り返さない。
     try {
