@@ -5115,7 +5115,7 @@ body #backup-destination-setup-ui {
 </div>
 <div class="card">
 <h3 style="margin-top: 0; margin-bottom: 0;">感情ヒートマップ</h3>
-<div id="streak-display" style="text-align: right; margin-top: 0; margin-bottom: 8px; font-weight: bold; font-size: 0.9em;"></div>
+<div id="streak-display" style="text-align: right; margin-top: 0; margin-bottom: 8px; font-weight: bold; font-size: 0.9em; line-height: 1.2; min-height: 1.2em; visibility: hidden;"></div>
 <div class="heatmap-container" id="heatmap"></div>
 <div style="font-size: 0.7rem; margin-top:10px; display:flex; gap:10px; justify-content: center;">
 <div id="streak-container" style="text-align: right; margin-bottom: 8px; font-weight: bold; color: var(--primary-color);">
@@ -8358,6 +8358,8 @@ function checkNewYearFireworks() {
     }
 }
 
+window.__dejichoUserDataReady = false;
+
 window.onload = async () => {
     // 認証待機中でもロック画面のアイコンを先に描画する。
     // createIcons() をデータ読み込み後まで遅らせると、認証画面では data-lucide が未変換のまま残る。
@@ -11446,9 +11448,10 @@ const streakCount = getStreak();
     }
    const streakDisplay = document.getElementById('streak-display');
 
-if (streakDisplay) {
+if (streakDisplay && window.__dejichoUserDataReady === true) {
     if (streakCount > 0) {
         streakDisplay.style.display = 'block';
+        streakDisplay.style.visibility = 'visible';
 
         const todayStr = getLocalDateString(new Date());
         const todayDiaryExists = diaries.some(d => d.date === todayStr);
@@ -11463,14 +11466,11 @@ if (streakDisplay) {
             streakDisplay.classList.remove('streak-today');
         }
     } else {
-        // 表示がない場合も、連続更新中の表示と同じ領域を確保してレイアウトのズレを防ぐ
+        // 連続更新表示の文字だけを隠し、表示時と同じ高さ・余白を維持する。
         streakDisplay.style.display = 'block';
         streakDisplay.style.visibility = 'hidden';
-        streakDisplay.innerHTML = `🔥 <span class="streak-number" style="font-size: 1.28em; color: var(--accent-color); font-weight: bold;">0</span> 日連続更新中`;
+        streakDisplay.innerHTML = '';
         streakDisplay.classList.remove('streak-today');
-    }
-    if (streakCount > 0) {
-        streakDisplay.style.visibility = 'visible';
     }
 }
             const now = new Date();
