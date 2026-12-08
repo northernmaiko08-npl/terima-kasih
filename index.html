@@ -3802,8 +3802,13 @@ html body #view-editor #diary-content.diary-content-empty::before {
     // 公開中のHTML本文を取得して比較する。ETag等の有無に左右されない。
     const result = await fetchWithTimeout(indexUrl.href, {
       method: 'GET',
-      cache: 'no-store',
-      credentials: 'same-origin'
+      // ブラウザ側のHTTPキャッシュを使わず、公開中のHTMLを毎回取り直す。
+      cache: 'reload',
+      credentials: 'same-origin',
+      headers: {
+        'Cache-Control': 'no-cache',
+        'Pragma': 'no-cache'
+      }
     });
     if (!result.response.ok) {
       throw new Error(`HTML更新確認に失敗しました: ${result.response.status}`);
@@ -3812,19 +3817,21 @@ html body #view-editor #diary-content.diary-content-empty::before {
   }
 
   async function getLoadedHtmlBaseline() {
-    // Service Workerが現在の画面として配信・保存したHTMLを比較基準にする。
-    // サーバー上の最新版を最初の基準にしてしまうと、起動直後の更新を見落とすため。
+    // 現在のService Workerが使うアプリキャッシュから、表示中ページのHTMLを取得する。
+    // caches.match() 全体検索だと別キャッシュの古いHTMLを拾う可能性があるため、
+    // このアプリのキャッシュだけを明示して検索する。
     try {
-      if ('caches' in window) {
-        const candidates = [
-          window.location.href,
-          new URL('./', registrationRef.scope).href
-        ];
-        for (const url of candidates) {
-          const cachedResponse = await caches.match(url, { ignoreSearch: true });
-          if (cachedResponse && cachedResponse.ok) {
-            return await cachedResponse.clone().text();
-          }
+      if (!('caches' in window)) return null;
+      const cache = await caches.open('dejicho-app-v2');
+      const candidates = [
+        window.location.href,
+        new URL('./', registrationRef.scope).href,
+        new URL('index.html', registrationRef.scope).href
+      ];
+      for (const url of candidates) {
+        const cachedResponse = await cache.match(url, { ignoreSearch: true });
+        if (cachedResponse && cachedResponse.ok) {
+          return await cachedResponse.clone().text();
         }
       }
     } catch (error) {
@@ -3840,14 +3847,17 @@ html body #view-editor #diary-content.diary-content-empty::before {
     try {
       const latestHtml = await fetchCurrentHtml();
       if (baselineHtml === null) {
-        // 現在表示中のページのキャッシュを基準にし、取得できない場合のみ初回取得内容を基準にする。
-        baselineHtml = await getLoadedHtmlBaseline();
-        if (baselineHtml === null) {
-          baselineHtml = latestHtml;
-        } else if (latestHtml !== baselineHtml) {
-          notifyUpdate();
+        // 表示中ページのHTMLを取得できない場合、最新版を基準にしてしまうと
+        // すでに公開済みの更新を見落とすため、基準が取れるまで次回確認へ回す。
+        const loadedHtml = await getLoadedHtmlBaseline();
+        if (loadedHtml === null) {
+          console.warn('更新確認の基準となるHTMLがまだ取得できません。次回の確認で再試行します。');
+          return;
         }
-      } else if (latestHtml !== baselineHtml) {
+        baselineHtml = loadedHtml;
+      }
+
+      if (latestHtml !== baselineHtml) {
         notifyUpdate();
       }
     } catch (error) {
@@ -6107,7 +6117,7 @@ body #backup-destination-setup-ui {
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.7.0 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.7.1 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
