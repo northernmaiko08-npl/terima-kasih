@@ -12129,7 +12129,7 @@ function renderSchedules() {
                         const segmentWidth = secondX - firstX;
                         if (!(segmentWidth > 0)) return nextColor;
                         const todayColor = moodPalette[moodValues[0]] || '#c8e6c9';
-                        const todayWidthRatio = Math.min(1, 20 / segmentWidth);
+                        const todayWidthRatio = Math.min(1, 13 / segmentWidth);
                         // 色の境界を「横方向のピクセル位置」で一致させるため、
                         // y座標を含む斜めのグラデーションではなく水平グラデーションにする。
                         // 斜め方向だと折れ線の傾き・ベジェ曲線により、20px地点と
