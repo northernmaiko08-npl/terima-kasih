@@ -12129,7 +12129,7 @@ function renderSchedules() {
                         const segmentWidth = secondX - firstX;
                         if (!(segmentWidth > 0)) return nextColor;
                         const todayColor = moodPalette[moodValues[0]] || '#c8e6c9';
-                        const todayWidthRatio = Math.min(1, 13 / segmentWidth);
+                        const todayWidthRatio = Math.min(1, 15 / segmentWidth);
                         // 色の境界を「横方向のピクセル位置」で一致させるため、
                         // y座標を含む斜めのグラデーションではなく水平グラデーションにする。
                         // 斜め方向だと折れ線の傾き・ベジェ曲線により、20px地点と
@@ -12179,7 +12179,7 @@ function renderSchedules() {
                         const firstPointX = chart.scales.x.getPixelForValue(0);
                         const secondPointX = chart.scales.x.getPixelForValue(1);
                         const firstSegmentWidth = Math.max(0, secondPointX - firstPointX);
-                        const todayBoundaryX = firstPointX + Math.min(20, firstSegmentWidth);
+                        const todayBoundaryX = firstPointX + Math.min(15, firstSegmentWidth);
                         const todayBoundary = Math.max(0, Math.min(1, (todayBoundaryX - area.left) / width));
                         gradient.addColorStop(0, todayColor);
                         gradient.addColorStop(todayBoundary, todayColor);
