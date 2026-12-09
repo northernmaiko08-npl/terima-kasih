@@ -4617,7 +4617,7 @@ body[data-theme="devil"] .tool-btn * {
 </style>
 
 <style id="stats-line-chart-scroll-fix">
-/* 過去1週間以外の折れ線グラフは、データ点7件分の幅を保って横スクロールする。 */
+/* すべての期間で折れ線グラフはデータ点5件分の幅を基準に横スクロールする。 */
 #view-home .card:has(#moodChart) #mood-chart-scroll.stats-period-wide {
     overflow-x: auto !important;
     overflow-y: hidden !important;
@@ -4633,7 +4633,7 @@ body[data-theme="devil"] .tool-btn * {
     min-width: 0 !important;
     max-width: none !important;
 }
-/* 過去1週間は横スクロールせず、7件を画面幅内に収める。 */
+/* 期間による横スクロール制限は設けず、すべて同じスクロール仕様にする。 */
 #view-home .card:has(#moodChart) #mood-chart-scroll.stats-period-7 {
     overflow-x: hidden !important;
 }
@@ -12023,23 +12023,22 @@ function renderSchedules() {
             const isSevenDays = period === '7';
 
             // 折れ線グラフと棒グラフは統計画面の横幅に合わせて表示する。
-            chartScroll.classList.toggle('line-chart-scroll', isLineChart && !isSevenDays);
-            chartScroll.classList.toggle('stats-period-7', isLineChart && isSevenDays);
-            chartScroll.classList.toggle('stats-period-wide', isLineChart && !isSevenDays);
+            chartScroll.classList.toggle('line-chart-scroll', isLineChart);
+            chartScroll.classList.toggle('stats-period-7', false);
+            chartScroll.classList.toggle('stats-period-wide', isLineChart);
             chartScroll.classList.toggle('stats-bar-chart', isBarChart);
 
             if (isLineChart || isBarChart) {
-                // 折れ線グラフは、過去1週間もそれ以外の期間も7件分を基準に表示。
-                // 8件目以降は横スクロールで確認できる。
+                // 折れ線グラフはモバイルで4つ、PCで7つのドットを一画面に表示する。
+                // それぞれの表示数を超えた分は、従来どおり横スクロールで確認できる。
                 // 棒グラフや円グラフのサイズ指定には触れない。
                 if (isLineChart) {
                     const viewportWidth = chartScroll.clientWidth
                         || chartScroll.parentElement?.clientWidth
                         || window.innerWidth;
+                    const visiblePointCount = window.innerWidth <= 600 ? 4 : 7;
                     const pointCount = periodDiaries.length;
-                    const lineWidth = isSevenDays
-                        ? viewportWidth
-                        : viewportWidth * Math.max(1, pointCount / 7);
+                    const lineWidth = viewportWidth * Math.max(1, pointCount / visiblePointCount);
                     chartInner.style.setProperty('--line-chart-width', `${lineWidth}px`);
                     chartInner.style.width = `${lineWidth}px`;
                     chartInner.style.minWidth = `${lineWidth}px`;
@@ -12129,7 +12128,7 @@ function renderSchedules() {
                         const segmentWidth = secondX - firstX;
                         if (!(segmentWidth > 0)) return nextColor;
                         const todayColor = moodPalette[moodValues[0]] || '#c8e6c9';
-                        const todayWidthRatio = Math.min(1, 15 / segmentWidth);
+                        const todayWidthRatio = Math.min(1, 25 / segmentWidth);
                         // 色の境界を「横方向のピクセル位置」で一致させるため、
                         // y座標を含む斜めのグラデーションではなく水平グラデーションにする。
                         // 斜め方向だと折れ線の傾き・ベジェ曲線により、20px地点と
@@ -12179,7 +12178,7 @@ function renderSchedules() {
                         const firstPointX = chart.scales.x.getPixelForValue(0);
                         const secondPointX = chart.scales.x.getPixelForValue(1);
                         const firstSegmentWidth = Math.max(0, secondPointX - firstPointX);
-                        const todayBoundaryX = firstPointX + Math.min(15, firstSegmentWidth);
+                        const todayBoundaryX = firstPointX + Math.min(25, firstSegmentWidth);
                         const todayBoundary = Math.max(0, Math.min(1, (todayBoundaryX - area.left) / width));
                         gradient.addColorStop(0, todayColor);
                         gradient.addColorStop(todayBoundary, todayColor);
