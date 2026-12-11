@@ -6261,7 +6261,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.7.2 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.7.5 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -10044,6 +10044,34 @@ if (document.getElementById('view-tags').classList.contains('active') && current
     return wrapper.innerHTML;
 }
 
+// 日記・写真の閲覧履歴をメモリへ即時反映し、IndexedDBへ非同期保存する。
+// lastViewed は日記／ブックマーク／タグ一覧、imageViewHistory はギャラリーの並び替えに使用。
+function recordDiaryViewed(diary) {
+    if (!diary || diary.id == null) return;
+    const now = Date.now();
+    diary.lastViewed = Math.max(now, (Number(diary.lastViewed) || 0) + 1);
+    diaryMap.set(diary.id, diary);
+    // 保存完了を画面操作の待ち条件にせず、閲覧履歴だけを独立して保存する。
+    void saveDataToDB('diaries', { ...diary }).catch(error => {
+        console.warn('日記の閲覧履歴を保存できませんでした:', error);
+    });
+}
+
+function recordImageViewed(diary, src) {
+    if (!diary || diary.id == null || !src) return;
+    if (!diary.imageViewHistory || typeof diary.imageViewHistory !== 'object' || Array.isArray(diary.imageViewHistory)) {
+        diary.imageViewHistory = {};
+    }
+    const now = Date.now();
+    diary.imageViewHistory[src] = Math.max(now, (Number(diary.imageViewHistory[src]) || 0) + 1);
+    // 写真を見た場合も、その日記自体の閲覧日時を更新する。
+    diary.lastViewed = Math.max(now, (Number(diary.lastViewed) || 0) + 1);
+    diaryMap.set(diary.id, diary);
+    void saveDataToDB('diaries', { ...diary, imageViewHistory: { ...diary.imageViewHistory } }).catch(error => {
+        console.warn('写真の閲覧履歴を保存できませんでした:', error);
+    });
+}
+
 async function openViewer(id, immediate = false, selectedImageIndex = null) {
     // 閲覧画面を開く直前の画面を記録する。
     // 特にブックマーク画面から開いた場合は、戻るボタンでブックマーク画面へ戻す。
@@ -10105,10 +10133,16 @@ async function openViewer(id, immediate = false, selectedImageIndex = null) {
         viewerBookmarkBtn.setAttribute('title', bookmarked ? 'ブックマークを解除' : 'ブックマークに追加');
     }
 
+    // 日記を開いた時点で閲覧日時を更新する。
+    // diaries 配列の実データを基準にすることで、一覧側にも即時反映する。
+    if (isDiary) {
+        const diaryRecord = diaries.find(d => String(d.id) === String(item.id)) || item;
+        recordDiaryViewed(diaryRecord);
+        item = diaryRecord;
+    }
+
     // 閲覧データをすべてDOMへ反映してから、画面を一度だけ切り替える。
     // immediate は既存呼び出しとの互換性のため引数として維持する。
-
-    // 閲覧日時は記録しない。日記を開くだけでIndexedDBへ書き込まない。
 
     document.getElementById('viewer-title').innerText = item.title;
     document.getElementById('viewer-date').innerText = item.date;
@@ -10402,6 +10436,13 @@ function zoomImage(src, diaryId = null, galleryIndex = null, sourceType = 'diary
     const isGallery=document.getElementById('view-gallery')?.classList.contains('active');
     const isViewer=document.getElementById('view-viewer')?.classList.contains('active');
     const isEditor=sourceType === 'editor';
+
+    // ギャラリー／日記閲覧画面で写真を開いたら、その写真の閲覧日時を更新する。
+    // 編集画面の一時画像は保存対象にしない。
+    if (!isEditor && diaryId != null) {
+        const viewedDiary = diaries.find(d => String(d.id) === String(diaryId));
+        if (viewedDiary) recordImageViewed(viewedDiary, src);
+    }
 
     galleryNavigationItems=isGallery ? getGalleryImageList() : null;
 
@@ -10700,6 +10741,10 @@ function navigateGalleryImage(direction,event) {
     if(nextIndex<0 || nextIndex>=images.length) return;
 
     const nextImage=images[nextIndex];
+    if (!isEditor && nextImage.id != null) {
+        const viewedDiary = diaries.find(d => String(d.id) === String(nextImage.id));
+        if (viewedDiary) recordImageViewed(viewedDiary, nextImage.src);
+    }
     currentGalleryImage={src:nextImage.src,diaryId:nextImage.id,galleryIndex:nextIndex,sourceType:isEditor?'editor':(isGallery?'gallery':'diary')};
 
     const modalDate=document.getElementById('img-modal-date');
@@ -10733,7 +10778,8 @@ function navigateGalleryImage(direction,event) {
     if(modalImg.complete) requestAnimationFrame(reveal);
 
 
-    // ギャラリー内の画像切り替えは閲覧操作なので、日記データへ保存しない。
+    // 閲覧履歴は上で即時更新し、保存はバックグラウンドで完了させる。
+    // モーダル表示中はナビゲーション順を固定し、閉じた時点でギャラリー一覧を再描画する。
     updateGalleryNavigation();
 }
 
