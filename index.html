@@ -9563,8 +9563,15 @@ function openEditor(type = 'diary', id = null) {
         contentArea.addEventListener('paste', contentArea._charCountPasteHandler);
     }
 
-    captureEditorSnapshot(type === 'memo' ? 'memo' : type);
     switchTab('editor');
+    // 編集画面の表示時に contenteditable が行う初期整形を反映してから、
+    // 未保存変更の比較基準を取得する。初期表示だけで警告が出るのを防ぐ。
+    requestAnimationFrame(() => {
+        if (document.getElementById('view-editor')?.classList.contains('active') &&
+            currentEditingId === id && currentEditingType === type) {
+            captureEditorSnapshot(type === 'memo' ? 'memo' : type);
+        }
+    });
 }
 
 function cancelEditor() {
@@ -15270,8 +15277,14 @@ function openMemoEditor(id = null) {
         deleteBtn.onclick = id != null ? () => deleteMemo(id) : null;
     }
 
-    captureEditorSnapshot('memo');
     switchTab('memo-editor');
+    // 画面表示後の初期整形が終わってから比較基準を取得する。
+    requestAnimationFrame(() => {
+        if (document.getElementById('view-memo-editor')?.classList.contains('active') &&
+            currentEditingMemoId === id) {
+            captureEditorSnapshot('memo');
+        }
+    });
     setTimeout(() => title.focus(), 80);
 }
 
