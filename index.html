@@ -5302,6 +5302,38 @@ html body #view-home .card:has(#moodChart) .stats-chart-period::after {
   display: none !important;
 }
 </style>
+
+<style id="format-toggle-on-off-visual-state">
+/* 本文入力の太字・斜体：オン状態を全テーマで明確に表示。寸法は変えず、切替時のレイアウト移動を防ぐ。 */
+html body .toolbar button.tool-btn[onclick*="execCmd('bold')"],
+html body .toolbar button.tool-btn[onclick*="execCmd('italic')"],
+html body .memo-editor-tools button.tool-btn[onclick*="execCmd('bold')"],
+html body .memo-editor-tools button.tool-btn[onclick*="execCmd('italic')"] {
+  transition: background-color .14s ease, color .14s ease, outline-color .14s ease, box-shadow .14s ease;
+  outline: 2px solid transparent !important;
+  outline-offset: -2px;
+}
+
+html body .toolbar button.tool-btn.active[onclick*="execCmd('bold')"],
+html body .toolbar button.tool-btn.active[onclick*="execCmd('italic')"],
+html body .memo-editor-tools button.tool-btn.active[onclick*="execCmd('bold')"],
+html body .memo-editor-tools button.tool-btn.active[onclick*="execCmd('italic')"],
+html body .toolbar button.tool-btn[aria-pressed="true"],
+html body .memo-editor-tools button.tool-btn[aria-pressed="true"] {
+  outline: 2px solid var(--primary-color, var(--accent-color, #4f8f72)) !important;
+  outline-offset: -2px !important;
+  background-color: color-mix(in srgb, var(--primary-color, var(--accent-color, #4f8f72)) 17%, var(--card-bg, transparent)) !important;
+  color: var(--primary-color, var(--accent-color, currentColor)) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color, var(--accent-color, #4f8f72)) 16%, transparent),
+              inset 0 0 0 1px color-mix(in srgb, var(--primary-color, var(--accent-color, #4f8f72)) 24%, transparent) !important;
+}
+
+html body .toolbar button.tool-btn:not(.active)[aria-pressed="false"],
+html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] {
+  outline-color: transparent !important;
+  box-shadow: none !important;
+}
+</style>
 </head>
 <body class="font-standard">
 <div id="lock-screen">
