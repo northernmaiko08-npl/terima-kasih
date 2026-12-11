@@ -9121,66 +9121,54 @@ function captureEditorSnapshot(kind) {
     }
 }
 function hasUnsavedEditorChanges() {
-    const activeMemoEditor = !!document.getElementById('view-memo-editor')?.classList.contains('active');
-    const activeDiaryEditor = !!document.getElementById('view-editor')?.classList.contains('active');
-    if (!activeMemoEditor && !activeDiaryEditor) return false;
-
+    if (!pendingEditorSnapshot) return false;
     const s = pendingEditorSnapshot;
-    if (!s) return false;
-
     const read = id => document.getElementById(id)?.value ?? '';
-    const editorContent = document.getElementById(activeMemoEditor ? 'memo-content' : 'diary-content');
+
+    // 編集後の内容が完全に空なら、空の下書きを離れる警告は出さない。
+    // contenteditable の <br> や空の div は文字として扱わない。
+    const editorContent = document.getElementById(s.kind === 'memo' ? 'memo-content' : 'diary-content');
     const plainContent = String(editorContent?.textContent ?? '')
         .replace(/\u00a0/g, ' ')
         .replace(/[\s\u200b\u200c\u200d\ufeff]+/g, '');
+    const hasImages = s.kind === 'memo'
+        ? false
+        : (Array.isArray(tempImages) && tempImages.length > 0);
+    const hasChecklistText = s.kind === 'memo' && memoChecklistEnabled
+        && (memoChecklistDraft || []).some(item => String(item.text || '').trim() !== '');
+    const hasAnyUserContent = s.kind === 'memo'
+        ? (String(read('memo-title-input')).trim() !== '' || plainContent !== '' || hasChecklistText)
+        : (String(read('diary-title')).trim() !== '' || plainContent !== '' || String(read('diary-tags')).trim() !== '' || hasImages);
+    if (!hasAnyUserContent && s.kind !== 'schedule') return false;
+    if (s.kind === 'memo' && !document.getElementById('view-memo-editor')?.classList.contains('active')) return false;
+    if (s.kind !== 'memo' && !document.getElementById('view-editor')?.classList.contains('active')) return false;
 
     let now;
-    if (activeMemoEditor) {
+    if (s.kind === 'memo') {
         now = {
             title: read('memo-title-input'),
-            content: normalizeEditorHtml(editorContent?.innerHTML ?? ''),
+            content: normalizeEditorHtml(document.getElementById('memo-content')?.innerHTML ?? ''),
             checklistEnabled: !!memoChecklistEnabled,
-            checklist: JSON.stringify((memoChecklistDraft || []).map(i => ({text:String(i.text || ''), done:!!i.done})))
+            checklist: JSON.stringify((memoChecklistDraft || []).map(i => ({text:String(i.text||''),done:!!i.done})))
         };
-    } else if (currentEditingType === 'schedule') {
+    } else if (s.kind === 'schedule') {
+        // 予定の判定対象は、予定で実際に編集するタイトル・日付・内容だけ。
         now = {
             title: read('diary-title'),
             date: read('diary-date-input'),
-            content: normalizeScheduleContent(editorContent)
+            content: normalizeScheduleContent(document.getElementById('diary-content'))
         };
     } else {
         now = {
             title: read('diary-title'),
             date: read('diary-date-input'),
-            content: normalizeEditorHtml(editorContent?.innerHTML ?? ''),
+            content: normalizeEditorHtml(document.getElementById('diary-content')?.innerHTML ?? ''),
             tags: read('diary-tags'),
             mood: String(selectedMood),
             images: JSON.stringify(tempImages || [])
         };
     }
-
-    // 編集開始時に画面へ読み込まれた状態を唯一の比較基準にする。
-    // 保存元データとの再比較は、表示用リンクの解除・HTML整形・既定値の補完などで
-    // 未編集でも差分が発生するため行わない。
-    const keys = Object.keys(now);
-    const changed = keys.some(key => now[key] !== s[key]);
-    if (!changed) return false;
-
-    // 新規作成では、空のまま開いてキャンセルした場合は確認を出さない。
-    // 既存データの編集では、内容をすべて消した場合も変更として扱う。
-    const isNew = activeMemoEditor ? currentEditingMemoId == null : currentEditingId == null;
-    if (isNew) {
-        const hasChecklistText = activeMemoEditor && memoChecklistEnabled &&
-            (memoChecklistDraft || []).some(item => String(item.text || '').trim() !== '');
-        const hasImages = !activeMemoEditor && Array.isArray(tempImages) && tempImages.length > 0;
-        const hasAnyUserContent = activeMemoEditor
-            ? (String(read('memo-title-input')).trim() !== '' || plainContent !== '' || hasChecklistText)
-            : (String(read('diary-title')).trim() !== '' || plainContent !== '' ||
-               (currentEditingType === 'diary' && String(read('diary-tags')).trim() !== '') || hasImages);
-        if (!hasAnyUserContent && currentEditingType !== 'schedule') return false;
-    }
-
-    return true;
+    return Object.keys(now).some(k => now[k] !== s[k]);
 }
 function confirmEditorLeave(destination = 'page') {
     // 認証直後の復元処理中は、復元先を開くための内部遷移を確認対象にしない。
@@ -9575,15 +9563,18 @@ function openEditor(type = 'diary', id = null) {
         contentArea.addEventListener('paste', contentArea._charCountPasteHandler);
     }
 
+    // 先に編集画面を表示し、モバイルブラウザーによる
+    // contenteditable の初期整形・フォーカス処理が落ち着いてから比較基準を取得する。
     switchTab('editor');
-    // 編集画面の表示時に contenteditable が行う初期整形を反映してから、
-    // 未保存変更の比較基準を取得する。初期表示だけで警告が出るのを防ぐ。
-    requestAnimationFrame(() => {
-        if (document.getElementById('view-editor')?.classList.contains('active') &&
-            currentEditingId === id && currentEditingType === type) {
-            captureEditorSnapshot(type === 'memo' ? 'memo' : type);
-        }
-    });
+    const snapshotId = id;
+    const snapshotType = type;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        const editorView = document.getElementById('view-editor');
+        if (!editorView?.classList.contains('active') ||
+            currentEditingId !== snapshotId ||
+            currentEditingType !== snapshotType) return;
+        captureEditorSnapshot(snapshotType);
+    }));
 }
 
 function cancelEditor() {
@@ -13237,7 +13228,8 @@ function openEditorWithDate(type, date) {
     if (dateInput) dateInput.value = date;
     // openEditor() 後に日付を変更するため、ここで基準スナップショットを更新する。
     // これにより、カレンダーで選んだ日付自体を「未保存変更」と誤判定しない。
-    captureEditorSnapshot(type);
+    // openEditor() 側で画面表示後に取得するため、ここでは取得しない。
+    // openEditor() が予約した取得処理は、この日付変更も反映した状態を記録する。
 }
 
         function renderGallery() {
@@ -15289,15 +15281,21 @@ function openMemoEditor(id = null) {
         deleteBtn.onclick = id != null ? () => deleteMemo(id) : null;
     }
 
+    // モバイルでは非表示状態の contenteditable を先に比較すると、
+    // 表示・フォーカス時のブラウザー整形を変更として誤検知することがある。
+    // 画面表示とタイトルへのフォーカスが完了してから比較基準を取得する。
     switchTab('memo-editor');
-    // 画面表示後の初期整形が終わってから比較基準を取得する。
-    requestAnimationFrame(() => {
-        if (document.getElementById('view-memo-editor')?.classList.contains('active') &&
-            currentEditingMemoId === id) {
+    const snapshotMemoId = id;
+    setTimeout(() => {
+        if (!document.getElementById('view-memo-editor')?.classList.contains('active') ||
+            currentEditingMemoId !== snapshotMemoId) return;
+        title.focus();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!document.getElementById('view-memo-editor')?.classList.contains('active') ||
+                currentEditingMemoId !== snapshotMemoId) return;
             captureEditorSnapshot('memo');
-        }
-    });
-    setTimeout(() => title.focus(), 80);
+        }));
+    }, 80);
 }
 
 function toggleMemoChecklistMode() {
