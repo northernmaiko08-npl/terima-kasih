@@ -6314,7 +6314,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.7.7 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.7.8 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -17223,6 +17223,56 @@ html body #view-calendar #selected-day-entries .diary-item {
 }
 </style>
 
+
+<style id="bookmark-page-cover-and-sort-match">
+/* ブックマークページを覆っている外側カードの白い背景・枠・影を取り除く */
+html body #view-bookmarks > .card {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+/* ブックマークの並び替え欄を日記ページの選択欄と同じ寸法・余白に統一 */
+html body #view-bookmarks #bookmark-sort {
+    box-sizing: border-box !important;
+    min-height: 32px !important;
+    height: auto !important;
+    padding: 5px 22px 5px 10px !important;
+    border-radius: 14px !important;
+    font-size: 0.88rem !important;
+    line-height: 1.25 !important;
+    background-position: right 7px center !important;
+    background-size: 8px 6px !important;
+}
+/* 件数表示と並び替えを常に同じ段に配置 */
+html body #view-bookmarks #bookmark-controls {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+}
+html body #view-bookmarks #bookmark-controls > div {
+    display: flex !important;
+    align-items: center !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+}
+html body #view-bookmarks #bookmark-total-count {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+    font-size: clamp(0.78rem, 2.8vw, 1rem) !important;
+    padding-left: 9px !important;
+    padding-right: 9px !important;
+}
+html body #view-bookmarks #bookmark-sort {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: 42vw !important;
+}
+</style>
 </body>
 
 
