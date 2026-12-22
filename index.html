@@ -4121,46 +4121,26 @@ html body #view-editor #diary-content.diary-content-empty::before {
 }
 #view-memos #memo-total-count { margin: 0; }
 #view-tags #tag-total-count { margin: 0; }
-#view-bookmarks #bookmark-sort { margin-left:auto; }
+#view-bookmarks #bookmark-sort { margin-left:0; flex:0 0 auto; }
 #view-bookmarks #bookmark-list {
   display:block;
 }
-#view-bookmarks #bookmark-list .diary-item,
+/* ブックマークカードは日記ページと同じ .card / .diary-item の寸法を使用 */
 #view-bookmarks #bookmark-list .bookmark-diary-item {
-  position:relative;
-  display:block !important;
-  width:100% !important;
-  height:auto !important;
-  min-height:0 !important;
-  max-height:none !important;
-  box-sizing:border-box !important;
-  padding:12px 16px 10px !important;
-  margin:0 0 16px !important;
+  width:100%;
+  box-sizing:border-box;
   cursor:pointer;
   overflow:hidden;
 }
-#view-bookmarks #bookmark-list .diary-item:hover,
-#view-bookmarks #bookmark-list .diary-item:active {
-  transform:none !important;
-}
-#view-bookmarks #bookmark-list .bookmark-diary-item > div {
-  max-height:none;
-}
 #view-bookmarks #bookmark-list .bookmark-diary-item .diary-date {
-  line-height:1.2 !important;
+  font-size:0.8rem;
 }
 #view-bookmarks #bookmark-list .bookmark-diary-item .diary-title {
-  margin:4px 0 3px !important;
-  line-height:1.3 !important;
+  font-size:1.1rem;
+  margin:4px 0;
 }
 #view-bookmarks #bookmark-list .bookmark-diary-item .diary-preview {
-  margin:0 !important;
-  line-height:1.35 !important;
-  min-height:0 !important;
-}
-#view-bookmarks #bookmark-list .bookmark-diary-item > div:last-child {
-  margin-top:4px !important;
-  min-height:0 !important;
+  font-size:0.9rem;
 }
 #view-bookmarks .bookmark-card-mark {
   width:30px; height:30px; flex:0 0 30px;
@@ -4190,7 +4170,7 @@ html body #view-editor #diary-content.diary-content-empty::before {
   margin-top:22px;
 }
 @media (max-width:700px) {
-  #view-bookmarks #bookmark-sort { margin-left:auto; }
+  #view-bookmarks #bookmark-sort { margin-left:0; flex:0 0 auto; }
   #view-bookmarks #bookmark-list .diary-title { font-size:1rem; }
   #view-bookmarks #bookmark-list .diary-preview { font-size:.86rem; }
 }
@@ -5562,17 +5542,19 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 </section>
 <section class="view" id="view-bookmarks">
 <div class="card">
-<div id="bookmark-controls" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; gap:10px; flex-wrap:wrap;">
-<div style="display:flex; align-items:center; gap:8px;">
+<div id="bookmark-controls" style="display:flex; flex-direction:column; align-items:stretch; margin-bottom:1rem; gap:10px;">
+<div class="bookmark-back-row">
 <button class="btn back-text-btn" aria-label="戻る" title="戻る" onclick="switchTab('home')" type="button">戻る</button>
-<h3 id="bookmark-total-count" style="margin:0;"> 0 件のブックマーク</h3>
 </div>
+<div class="bookmark-summary-row" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:nowrap;">
+<h3 id="bookmark-total-count" style="margin:0;"> 0 件のブックマーク</h3>
 <select class="kawaii-select" id="bookmark-sort" onchange="changeBookmarkSort(this.value)">
 <option value="new">新しい順</option>
 <option value="old">古い順</option>
 <option value="titleAsc">タイトル昇順</option>
 <option value="latestViewed">最近見た順</option>
 </select>
+</div>
 </div>
 <div id="bookmark-pagination-top" style="display:none; justify-content:center; gap:12px; margin:0 0 20px; flex-wrap:wrap;">
 <button class="btn" id="bookmark-top-prev-btn" onclick="prevBookmarkPage()">◀ 前へ</button>
@@ -6314,7 +6296,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.7.8 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.7.9 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -6558,6 +6540,18 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
             return supportsAutomaticBackup() && !!config.backupFileHandle && typeof config.backupFileHandle.createWritable === 'function';
         }
 
+        // ファイルハンドルが失われても「自動保存を設定したことがある」という履歴は残す。
+        // これにより、再接続通知が手動バックアップ通知へ誤って切り替わることを防ぐ。
+        function hasAutoBackupHistory() {
+            return config.autoBackupEverConfigured === true ||
+                config.autoBackupEnabled === true ||
+                !!config.backupDirectoryHandle ||
+                !!config.backupFileName ||
+                Number(config.backupLastSync) > 0 ||
+                Number(config.backupDisconnectedSince) > 0 ||
+                ['pending', 'error', 'ok'].includes(config.backupSyncStatus);
+        }
+
         // 自動バックアップが「設定されている」だけでなく、現在この端末から
         // 実際に保存先へアクセスできる状態かを確認する。
         // 設定画面を開いた際、手動バックアップUIと状態表示が同時に
@@ -6624,7 +6618,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
                 // ハンドルの無効化のいずれでも再接続UIを隠さない。
                 // 以前は pending の場合だけ表示していたため、error状態や
                 // queryPermission失敗時に再接続手段そのものが消えていた。
-                const reconnectAvailable = !!config.backupFileHandle;
+                const reconnectAvailable = hasAutoBackupHistory();
                 autoRow.style.display = (usable || reconnectAvailable) ? 'flex' : 'none';
             }
         }
@@ -6946,7 +6940,7 @@ if (config.hasUnlockedMaster) {
             const statusEl=document.getElementById('autoBackupStatus'), lastEl=document.getElementById('autoBackupLastSync');
             if(!statusEl||!lastEl)return;
             const handle=config.backupFileHandle;
-            if(!handle||typeof handle.queryPermission!=='function'){statusEl.textContent='未設定';statusEl.className='storage-status-value storage-status-warning';lastEl.textContent='—';return;}
+            if(!handle||typeof handle.queryPermission!=='function'){statusEl.textContent=hasAutoBackupHistory()?'再接続待機中':'未設定';statusEl.className='storage-status-value storage-status-warning';lastEl.textContent=formatAutoBackupTime(config.backupLastSync);return;}
             try{
                 const permission=await queryAutomaticBackupPermission(handle);
                 if(permission!=='granted'){statusEl.textContent='再接続待機中';statusEl.className='storage-status-value storage-status-warning';}
@@ -6982,6 +6976,7 @@ if (config.hasUnlockedMaster) {
         config.backupFileHandle=fileHandle;
         config.backupFileName=fileName;
         config.autoBackupEnabled=true;
+        config.autoBackupEverConfigured=true;
         config.backupSyncStatus='pending';
         // 保存先を新しく指定したため、以前の保存先の切断カウントは引き継がない。
         config.backupDisconnectedSince=null;
@@ -6990,7 +6985,7 @@ if (config.hasUnlockedMaster) {
         // これはFile System Accessの権限そのものを強制付与するものではない。
         await requestPersistentStorageSilently();
 
-        const success=await syncAutoBackupFile(false, true);
+        const success=await syncAutoBackupFile(false, true, false, true);
         if(!success){
             // 初回同期に失敗しても保存先を破棄せず、再接続待機状態で保持する。
             config.backupSyncStatus='pending';
@@ -7017,7 +7012,7 @@ if (config.hasUnlockedMaster) {
         return false;
     }
 }
-        async function syncAutoBackupFile(force=false, silentFailure=false, allowPermissionRequest=false){
+        async function syncAutoBackupFile(force=false, silentFailure=false, allowPermissionRequest=false, allowInitialEmptyFile=false){
             if(fullInitializationInProgress) return false;
             if(autoBackupSyncInProgress){autoBackupSyncQueued=true;return false;}
             autoBackupLastAttemptCancelled = false;
@@ -7084,6 +7079,18 @@ if (config.hasUnlockedMaster) {
                     autoBackupInternalWrite = true;
                     try { await saveConfig(); } finally { autoBackupInternalWrite = false; }
                 }
+                // 通常同期では、既存の自動バックアップであることを先に確認する。
+                // 削除済み・別用途のファイルを createWritable() で新規作成/上書きしない。
+                const recognizedExistingFile=await isRecognizedAutomaticBackupFile(handle);
+                if(!recognizedExistingFile){
+                    let isAllowedInitialEmptyFile=false;
+                    if(allowInitialEmptyFile && typeof handle.getFile==='function'){
+                        try{ isAllowedInitialEmptyFile=(await handle.getFile()).size===0; }catch(_){}
+                    }
+                    if(!isAllowedInitialEmptyFile){
+                        throw new Error('既存の自動バックアップファイルを確認できないため、書き込みを中止しました。');
+                    }
+                }
                 const writable=await handle.createWritable();
                 await writable.write(JSON.stringify(await encryptAutoBackupPayload(await buildAutoBackupPayload()),null,2));
                 await writable.close();
@@ -7130,10 +7137,115 @@ if (config.hasUnlockedMaster) {
             }
             void syncAutoBackupFile(false, true, false);
         }
+        async function isRecognizedAutomaticBackupFile(fileHandle){
+            if(!fileHandle || typeof fileHandle.getFile!=='function') return false;
+            try{
+                const file=await fileHandle.getFile();
+                const raw=JSON.parse(await file.text());
+                // 現行の自動保存形式、または旧自動保存形式だけを受け入れる。
+                // 手動バックアップや無関係なJSONを誤って上書きしない。
+                return (raw && raw.format==='dejicho-encrypted-backup' && raw.version===2 &&
+                        raw.backupType==='automatic' && typeof raw.iv==='string' && typeof raw.data==='string' && raw.keyWrap) ||
+                       (raw && raw.format==='dejicho-local-encrypted-auto-backup' && raw.version===1 &&
+                        typeof raw.iv==='string' && typeof raw.data==='string');
+            }catch(error){
+                console.warn('既存の自動バックアップファイルを確認できませんでした:',error);
+                return false;
+            }
+        }
+
+        async function recoverExistingAutoBackupHandle(){
+            if(config.backupFileHandle && typeof config.backupFileHandle.createWritable==='function') return true;
+            const expectedName=String(config.backupFileName||'dejicho_auto_backup.json');
+            let recoveredHandle=null;
+            let recoveredDirectoryHandle=null;
+
+            // まず、保存済みフォルダから既存ファイルだけを検索する。
+            // create:true は絶対に指定しない。
+            const directoryHandle=config.backupDirectoryHandle;
+            if(directoryHandle && typeof directoryHandle.getFileHandle==='function'){
+                try{
+                    recoveredHandle=await directoryHandle.getFileHandle(expectedName);
+                    recoveredDirectoryHandle=directoryHandle;
+                }catch(error){
+                    if(error && error.name==='AbortError'){
+                        autoBackupLastAttemptCancelled=true;
+                        return false;
+                    }
+                    console.warn('保存済みフォルダ内に既存バックアップが見つかりません:',error);
+                }
+            }
+
+            // フォルダ情報も失われている場合は、既存ファイルをユーザーに選択してもらう。
+            // 新規ファイルを作る保存ダイアログは使用しない。
+            if(!recoveredHandle && typeof window.showOpenFilePicker==='function'){
+                try{
+                    const handles=await window.showOpenFilePicker({
+                        multiple:false,
+                        types:[{description:'でじ帖の自動バックアップ',accept:{'application/json':['.json']}}]
+                    });
+                    recoveredHandle=handles && handles[0] ? handles[0] : null;
+                }catch(error){
+                    if(error && error.name==='AbortError'){
+                        autoBackupLastAttemptCancelled=true;
+                        return false;
+                    }
+                    console.warn('既存バックアップファイルの選択に失敗しました:',error);
+                }
+            }
+
+            // showOpenFilePicker 非対応環境ではフォルダを選び直し、既存名をcreateなしで取得。
+            if(!recoveredHandle && typeof window.showDirectoryPicker==='function'){
+                try{
+                    const pickedDirectory=await window.showDirectoryPicker({mode:'readwrite'});
+                    const directoryPermission=await pickedDirectory.requestPermission({mode:'readwrite'});
+                    if(directoryPermission!=='granted') return false;
+                    recoveredHandle=await pickedDirectory.getFileHandle(expectedName);
+                    recoveredDirectoryHandle=pickedDirectory;
+                }catch(error){
+                    if(error && error.name==='AbortError'){
+                        autoBackupLastAttemptCancelled=true;
+                        return false;
+                    }
+                    console.warn('選択したフォルダに既存バックアップが見つかりません:',error);
+                }
+            }
+
+            if(!recoveredHandle){
+                alert('既存の自動バックアップファイルを確認できませんでした。新しいファイルは作成していません。保存済みの「dejicho_auto_backup.json」を選択して再接続してください。');
+                return false;
+            }
+            if(!(await isRecognizedAutomaticBackupFile(recoveredHandle))){
+                alert('選択したファイルは、でじ帖の既存の自動バックアップファイルとして確認できませんでした。誤上書きを防ぐため、接続を中止しました。');
+                return false;
+            }
+
+            config.backupFileHandle=recoveredHandle;
+            config.backupDirectoryHandle=recoveredDirectoryHandle;
+            config.backupFileName=recoveredHandle.name||expectedName;
+            config.autoBackupEnabled=true;
+            config.autoBackupEverConfigured=true;
+            config.backupSyncStatus='pending';
+            if(!Number(config.backupDisconnectedSince)) config.backupDisconnectedSince=Number(config.backupLastSync)||Date.now();
+            autoBackupInternalWrite=true;
+            try{ await saveDataToDB('config',{key:'main',...config}); }
+            finally{ autoBackupInternalWrite=false; }
+            return true;
+        }
+
         async function retryAutoBackup(){
     await requestPersistentStorageSilently();
+    if(hasAutoBackupHistory() && !config.backupFileHandle){
+        const recovered=await recoverExistingAutoBackupHandle();
+        if(!recovered){
+            if(autoBackupLastAttemptCancelled) return false;
+            await updateAutoBackupStatus();
+            await updateManualBackupUI();
+            return false;
+        }
+    }
     if(!config.backupFileHandle){
-        alert('自動バックアップの保存先がまだ設定されていません。\nホーム画面の「データ保存先を決定」から設定してください。');
+        alert('自動バックアップの保存先がまだ設定されていません。初回設定から保存先を指定してください。');
         return false;
     }
     const success=await syncAutoBackupFile(true, true, true);
@@ -7365,6 +7477,7 @@ async function importDataObject(imported, restoredBackupFileHandle = null){
         const currentBackupSyncStatus = config.backupSyncStatus;
         const currentBackupLastSync = config.backupLastSync;
         const currentBackupDisconnectedSince = config.backupDisconnectedSince;
+        const currentAutoBackupEverConfigured = hasAutoBackupHistory();
 
         const nextConfig = { ...config, ...importedConfig };
         if (restoredBackupFileHandle && typeof restoredBackupFileHandle.createWritable === 'function') {
@@ -7382,6 +7495,7 @@ async function importDataObject(imported, restoredBackupFileHandle = null){
             nextConfig.backupSyncStatus = currentBackupSyncStatus;
             nextConfig.backupLastSync = currentBackupLastSync;
             nextConfig.backupDisconnectedSince = currentBackupDisconnectedSince;
+            nextConfig.autoBackupEverConfigured = currentAutoBackupEverConfigured || nextConfig.autoBackupEverConfigured === true;
         }
 
         // データ3種・暗号鍵・設定を単一readwriteトランザクションで一括切替する。
@@ -7895,6 +8009,20 @@ async function loadConfigBeforeUserData() {
     if (storedConfig) {
         delete storedConfig.key;
         config = { ...config, ...storedConfig };
+    }
+    // 旧バージョンでは専用の履歴フラグがなかったため、残っている自動保存情報から移行する。
+    const legacyAutoBackupConfigured = config.autoBackupEnabled === true || !!config.backupFileHandle ||
+        !!config.backupDirectoryHandle || !!config.backupFileName || Number(config.backupLastSync) > 0 ||
+        Number(config.backupDisconnectedSince) > 0 || ['pending','error','ok'].includes(config.backupSyncStatus);
+    if (legacyAutoBackupConfigured) config.autoBackupEverConfigured = true;
+    if (config.autoBackupEverConfigured && !config.backupFileHandle) {
+        if (!Number(config.backupDisconnectedSince)) config.backupDisconnectedSince = Number(config.backupLastSync) || Date.now();
+        if (config.backupSyncStatus === 'ok' || config.backupSyncStatus === 'unconfigured') config.backupSyncStatus = 'pending';
+    }
+    if (legacyAutoBackupConfigured || config.autoBackupEverConfigured) {
+        autoBackupInternalWrite = true;
+        try { await saveDataToDB('config',{key:'main',...config}); }
+        finally { autoBackupInternalWrite = false; }
     }
     await migrateLegacyAuthConfig();
 }
@@ -9824,18 +9952,17 @@ function cancelEditor() {
     // 保存先が指定され、実際の同期失敗またはアクセス権喪失を最初に検知した時刻から14日を数える。
     // queryPermission()だけでは書き込み成功を保証できないため、同期処理そのものの失敗記録を使う。
     const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
-    const hasConfiguredAutoSync = !!config.backupFileHandle && config.autoBackupEnabled !== false;
+    const hasConfiguredAutoSync = hasAutoBackupHistory();
     const disconnectedSince = Number(config.backupDisconnectedSince) || 0;
-    const autoSyncDisconnectedFor14Days = hasConfiguredAutoSync && disconnectedSince > 0 &&
-        (Date.now() - disconnectedSince) >= FOURTEEN_DAYS &&
-        config.backupSyncStatus !== 'ok';
     const autoSyncSkippedAt = config.autoSyncReminderSkippedAt ? Number(config.autoSyncReminderSkippedAt) : null;
     const autoSyncSkippedToday = autoSyncSkippedAt &&
         getLocalDateString(new Date(autoSyncSkippedAt)) === getLocalDateString(today);
-
+    const autoSyncDisconnectedFor14Days = hasConfiguredAutoSync && disconnectedSince > 0 &&
+        (Date.now() - disconnectedSince) >= FOURTEEN_DAYS &&
+        config.backupSyncStatus !== 'ok';
     if (autoSyncDisconnectedFor14Days && !autoSyncSkippedToday) {
         area.innerHTML = `
-            <div><strong>自動保存の再接続のお願い</strong><br>自動保存が2週間以上接続されていません。大切な思い出を守るためにここをタップして再接続してください。</div>
+            <div><strong>自動保存の再接続のお願い</strong><br>自動保存が2週間以上接続されていません。既存の自動バックアップファイルへの保存が成功するまで、未完了の状態は維持されます。ここをタップして再接続してください。</div>
             <button type="button" class="backup-notification-skip-btn">あとで保存する</button>
         `;
         area.style.display = 'block';
@@ -9843,12 +9970,23 @@ function cancelEditor() {
         if (skipButton) skipButton.addEventListener('click', skipAutoSyncNotification);
         area.onclick = async (event) => {
             if (event.target.closest('.backup-notification-skip-btn')) return;
-            // 再接続を試す間はいったん通知を閉じるが、失敗した場合は
-            // エラーポップアップを閉じたあとに同じ通知を再表示する。
-            dismissNotificationImmediately(area);
-            const success = await retryAutoBackup();
-            if (!success) {
-                await renderNotifications();
+            // 再接続・書き込みが成功するまで通知状態は未完了のまま維持する。
+            // 「あとで保存する」は当日だけ通知を一時的に閉じ、保存成功扱いにはしない。
+            area.style.pointerEvents = 'none';
+            area.style.opacity = '0.75';
+            try {
+                const success = await retryAutoBackup();
+                if (success) {
+                    area.style.display = 'none';
+                    area.innerHTML = '';
+                    area.onclick = null;
+                    await renderNotifications();
+                } else {
+                    await renderNotifications();
+                }
+            } finally {
+                area.style.pointerEvents = '';
+                area.style.opacity = '';
             }
         };
         return;
@@ -9863,7 +10001,7 @@ if (diaries.length === 0 && schedules.length === 0) {
     // 自動保存先が設定済みなら、接続切れ・アクセス権喪失中でも
     // 手動バックアップの通知は表示しない。再接続通知だけを優先する。
     // 手動バックアップの通知は、自動保存先が未設定の場合に限って表示する。
-    if (!config.backupFileHandle) {
+    if (!hasAutoBackupHistory()) {
         const lastBackupDate = config.lastBackup ? new Date(config.lastBackup) : null;
         const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
         const skippedAt = config.backupReminderSkippedAt ? Number(config.backupReminderSkippedAt) : null;
@@ -12396,7 +12534,7 @@ function renderSchedules() {
                         const segmentWidth = secondX - firstX;
                         if (!(segmentWidth > 0)) return nextColor;
                         const todayColor = moodPalette[moodValues[0]] || '#c8e6c9';
-                        const todayWidthRatio = Math.min(1, 25 / segmentWidth);
+                        const todayWidthRatio = Math.min(1, 17 / segmentWidth);
                         // 色の境界を「横方向のピクセル位置」で一致させるため、
                         // y座標を含む斜めのグラデーションではなく水平グラデーションにする。
                         // 斜め方向だと折れ線の傾き・ベジェ曲線により、20px地点と
@@ -12440,13 +12578,13 @@ function renderSchedules() {
                         // 同じ色で塗り、点の位置でだけ切り替えて線と完全に対応させる。
                         const todayColor = toFill(moodPointColors[0]);
                         const firstSegmentColor = toFill(moodPointColors[1]);
-                        // 線の最初の20pxと塗りつぶしの境界を同じ座標から計算する。
+                        // 線の最初の17pxと塗りつぶしの境界を同じ座標から計算する。
                         // 以前は points[1].position * 0.55 で別の幅を使っていたため、
                         // グラフ幅や期間によって線と塗りつぶしの境界がずれていた。
                         const firstPointX = chart.scales.x.getPixelForValue(0);
                         const secondPointX = chart.scales.x.getPixelForValue(1);
                         const firstSegmentWidth = Math.max(0, secondPointX - firstPointX);
-                        const todayBoundaryX = firstPointX + Math.min(25, firstSegmentWidth);
+                        const todayBoundaryX = firstPointX + Math.min(17, firstSegmentWidth);
                         const todayBoundary = Math.max(0, Math.min(1, (todayBoundaryX - area.left) / width));
                         gradient.addColorStop(0, todayColor);
                         gradient.addColorStop(todayBoundary, todayColor);
@@ -13154,7 +13292,7 @@ function renderBookmarkList() {
         const plain = diaryPreviewText(content).trim();
 
         return `
-        <div class="card diary-item bookmark-diary-item" onclick="openViewer(${d.id})" style="height:auto !important; min-height:0 !important; max-height:none !important; padding:12px 16px 10px !important; margin-bottom:16px !important; box-sizing:border-box;">
+        <div class="card diary-item bookmark-diary-item" onclick="openViewer(${d.id})">
             <div style="display:flex; justify-content:space-between; align-items:center; height:30px;">
                 <span class="diary-date">${escapeHTML(date)}</span>
                 <span class="bookmark-card-mark" aria-label="ブックマーク済み"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"></path></svg></span>
@@ -17224,7 +17362,7 @@ html body #view-calendar #selected-day-entries .diary-item {
 </style>
 
 
-<style id="bookmark-page-cover-and-sort-match">
+<style id="bookmark-page-cover-sort-left-aligned">
 /* ブックマークページを覆っている外側カードの白い背景・枠・影を取り除く */
 html body #view-bookmarks > .card {
     background: transparent !important;
@@ -17243,20 +17381,30 @@ html body #view-bookmarks #bookmark-sort {
     background-position: right 7px center !important;
     background-size: 8px 6px !important;
 }
-/* 件数表示と並び替えを常に同じ段に配置 */
+/* 戻るボタンを1段目、件数表示と並び替えを2段目に配置 */
 html body #view-bookmarks #bookmark-controls {
     display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
 }
-html body #view-bookmarks #bookmark-controls > div {
+html body #view-bookmarks #bookmark-controls .bookmark-back-row {
     display: flex !important;
     align-items: center !important;
-    flex: 0 1 auto !important;
-    min-width: 0 !important;
-    gap: 6px !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+}
+html body #view-bookmarks #bookmark-controls .bookmark-summary-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    align-self: stretch !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
+    gap: 10px !important;
     white-space: nowrap !important;
 }
 html body #view-bookmarks #bookmark-total-count {
