@@ -17423,7 +17423,23 @@ html body #view-bookmarks #bookmark-sort {
 </style>
 
 <style id="bookmark-mobile-match-diary-final">
-/* ブックマーク一覧のカード文字サイズ・件数表示を日記一覧と完全に統一 */
+/* ブックマークカードの外寸・余白・背景・角丸・影を日記カードと統一 */
+html body #view-bookmarks #bookmark-list .bookmark-diary-item {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    box-sizing: border-box !important;
+    padding: 1rem !important;
+    margin: 0 0 1rem !important;
+    border-left: 5px solid var(--primary-color) !important;
+    border-radius: var(--border-radius) !important;
+    background: var(--card-bg) !important;
+    box-shadow: var(--shadow) !important;
+    overflow: visible !important;
+}
+/* ブックマーク一覧のカード文字サイズも日記一覧と完全に統一 */
 html body #view-bookmarks #bookmark-list .diary-date {
     font-size: 0.8rem !important;
 }
