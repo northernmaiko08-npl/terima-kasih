@@ -13293,7 +13293,7 @@ function renderBookmarkList() {
 
         return `
         <div class="card diary-item bookmark-diary-item" onclick="openViewer(${d.id})">
-            <div style="display:flex; justify-content:space-between; align-items:center; height:30px;">
+            <div style="display:flex; justify-content:space-between;">
                 <span class="diary-date">${escapeHTML(date)}</span>
                 <span class="bookmark-card-mark" aria-label="ブックマーク済み"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"></path></svg></span>
             </div>
@@ -17422,14 +17422,16 @@ html body #view-bookmarks #bookmark-sort {
 }
 </style>
 
-<style id="bookmark-mobile-match-diary-final">
-/* ブックマークカードの外寸・余白・背景・角丸・影を日記カードと統一 */
-html body #view-bookmarks #bookmark-list .bookmark-diary-item {
+<style id="diary-bookmark-card-identical-final">
+/* 日記一覧とブックマーク一覧で、カード本体の寸法・余白・文字組みを同じルールに統一 */
+html body #all-diaries-list .diary-item,
+html body #view-bookmarks #bookmark-list .diary-item {
     display: block !important;
     width: 100% !important;
     max-width: none !important;
     min-width: 0 !important;
     height: auto !important;
+    min-height: 0 !important;
     box-sizing: border-box !important;
     padding: 1rem !important;
     margin: 0 0 1rem !important;
@@ -17437,47 +17439,67 @@ html body #view-bookmarks #bookmark-list .bookmark-diary-item {
     border-radius: var(--border-radius) !important;
     background: var(--card-bg) !important;
     box-shadow: var(--shadow) !important;
-    overflow: visible !important;
+    overflow: hidden !important;
 }
-/* ブックマーク一覧のカード文字サイズも日記一覧と完全に統一 */
+/* 日付・タイトル・本文プレビューも同じサイズ。スマホ専用の縮小は行わない */
+html body #all-diaries-list .diary-date,
 html body #view-bookmarks #bookmark-list .diary-date {
     font-size: 0.8rem !important;
+    line-height: normal !important;
 }
+html body #all-diaries-list .diary-title,
 html body #view-bookmarks #bookmark-list .diary-title {
     font-size: 1.1rem !important;
     font-weight: bold !important;
     line-height: normal !important;
     margin: 4px 0 !important;
-    padding-right: 0 !important;
+    padding: 0 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
 }
+html body #all-diaries-list .diary-preview,
 html body #view-bookmarks #bookmark-list .diary-preview {
     font-size: 0.9rem !important;
     line-height: normal !important;
     margin: 0 !important;
     opacity: 1 !important;
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important;
+    overflow: hidden !important;
 }
-/* 件数ピルは日記ページの #diary-total-count と同じ寸法・文字サイズ */
-html body #view-bookmarks #bookmark-total-count {
-    height: 42px !important;
-    min-height: 42px !important;
-    padding: 0 14px !important;
-    font-size: 1.05rem !important;
-    line-height: 1.4 !important;
-    box-sizing: border-box !important;
+/* ブックマーク印は日記カードの感情アイコン欄と同じく、行高を固定しない */
+html body #view-bookmarks #bookmark-list .bookmark-card-mark {
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    line-height: normal !important;
 }
-/* モバイルでも縮小指定を行わず、日記ページと同じサイズを維持 */
+html body #view-bookmarks #bookmark-list .bookmark-card-mark svg {
+    display: block !important;
+    width: 20px !important;
+    height: 20px !important;
+}
+/* スマホでもPCと同じ寸法・文字サイズを維持 */
 @media (max-width: 700px) {
+    html body #view-bookmarks #bookmark-list .diary-item {
+        width: 100% !important;
+        padding: 1rem !important;
+        margin: 0 0 1rem !important;
+    }
     html body #view-bookmarks #bookmark-list .diary-title {
         font-size: 1.1rem !important;
     }
     html body #view-bookmarks #bookmark-list .diary-preview {
         font-size: 0.9rem !important;
-    }
-    html body #view-bookmarks #bookmark-total-count {
-        height: 42px !important;
-        min-height: 42px !important;
-        padding: 0 14px !important;
-        font-size: 1.05rem !important;
     }
 }
 </style>
