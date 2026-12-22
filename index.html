@@ -17421,6 +17421,50 @@ html body #view-bookmarks #bookmark-sort {
     max-width: 42vw !important;
 }
 </style>
+
+<style id="bookmark-mobile-match-diary-final">
+/* ブックマーク一覧のカード文字サイズ・件数表示を日記一覧と完全に統一 */
+html body #view-bookmarks #bookmark-list .diary-date {
+    font-size: 0.8rem !important;
+}
+html body #view-bookmarks #bookmark-list .diary-title {
+    font-size: 1.1rem !important;
+    font-weight: bold !important;
+    line-height: normal !important;
+    margin: 4px 0 !important;
+    padding-right: 0 !important;
+}
+html body #view-bookmarks #bookmark-list .diary-preview {
+    font-size: 0.9rem !important;
+    line-height: normal !important;
+    margin: 0 !important;
+    opacity: 1 !important;
+}
+/* 件数ピルは日記ページの #diary-total-count と同じ寸法・文字サイズ */
+html body #view-bookmarks #bookmark-total-count {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 14px !important;
+    font-size: 1.05rem !important;
+    line-height: 1.4 !important;
+    box-sizing: border-box !important;
+}
+/* モバイルでも縮小指定を行わず、日記ページと同じサイズを維持 */
+@media (max-width: 700px) {
+    html body #view-bookmarks #bookmark-list .diary-title {
+        font-size: 1.1rem !important;
+    }
+    html body #view-bookmarks #bookmark-list .diary-preview {
+        font-size: 0.9rem !important;
+    }
+    html body #view-bookmarks #bookmark-total-count {
+        height: 42px !important;
+        min-height: 42px !important;
+        padding: 0 14px !important;
+        font-size: 1.05rem !important;
+    }
+}
+</style>
 </body>
 
 
