@@ -2260,20 +2260,14 @@ body[data-theme="cosmos"] {
         #view-calendar .calendar-day.has-diary.calendar-day-selected {
             transform: none;
             filter: none;
-            box-shadow:
-                inset 0 0 0 2px var(--primary-color),
-                0 0 0 3px var(--card-bg),
-                0 0 0 5px color-mix(in srgb, var(--primary-color) 55%, transparent);
+            box-shadow: inset 0 0 0 2px var(--primary-color);
             z-index: 2;
         }
 
         #view-calendar .calendar-day.has-diary.calendar-day-selected:hover {
             transform: none;
             filter: brightness(0.94);
-            box-shadow:
-                inset 0 0 0 2px var(--primary-color),
-                0 0 0 3px var(--card-bg),
-                0 0 0 5px color-mix(in srgb, var(--primary-color) 70%, transparent);
+            box-shadow: inset 0 0 0 2px var(--primary-color);
         }
 
         /* 今日の日付：塗りつぶしなし、アクセントカラーの太めの円枠 */
@@ -5397,11 +5391,43 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 }
 #view-calendar #calendar-body > .calendar-schedule-overlay > .calendar-schedule-band {
     position: absolute !important;
+    z-index: 1 !important;
     height: 7px !important;
     background: var(--accent-color) !important;
     opacity: .86 !important;
     pointer-events: none !important;
     transform: none !important;
+}
+/* 選択中の日付の外枠だけを、期間帯より前に独立して描画する。 */
+@keyframes calendarSelectionOutlineIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+#view-calendar .calendar-selection-outline {
+    position: absolute !important;
+    z-index: 2 !important;
+    box-sizing: border-box !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    /* 日記がある日付では、内側の枠に加えて外側の選択枠も表示する。 */
+    box-shadow: inset 0 0 0 2px var(--primary-color),
+                0 0 0 3px var(--card-bg),
+                0 0 0 5px color-mix(in srgb, var(--primary-color) 55%, transparent) !important;
+    animation: calendarSelectionOutlineIn 160ms ease-out both;
+    pointer-events: none !important;
+}
+/* 日記がない日付では、外側の枠を表示せず内側の枠だけにする。 */
+#view-calendar .calendar-selection-outline.no-diary-selection {
+    box-shadow: inset 0 0 0 2px var(--primary-color) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    #view-calendar .calendar-selection-outline {
+        animation: none !important;
+    }
+}
+/* 枠線はオーバーレイ側だけで描画し、日付タイル側の影は消す。 */
+#view-calendar .calendar-day.calendar-day-selected {
+    box-shadow: none !important;
 }
 </style>
 </head>
@@ -6337,7 +6363,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.8.5 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.8.4 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -6474,7 +6500,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <button class="tool-btn" type="button" onclick="execCmd('bold')" aria-label="太字" title="太字"><b>B</b></button>
 <button class="tool-btn" type="button" onclick="execCmd('italic')" aria-label="斜体" title="斜体"><i>I</i></button>
 <div id="schedule-period-date-row" class="schedule-period-date-row is-collapsed" aria-hidden="true">
-<label for="schedule-end-date-input">終了日 :</label>
+<label for="schedule-end-date-input">終了日</label>
 <input id="schedule-end-date-input" type="date" aria-label="予定の終了日" onchange="updateScheduleEndDateDisplay()"/>
 </div>
 </div>
@@ -13575,6 +13601,7 @@ onclick="showCalendarEntries('${dateStr}')">
 </div>`;
             }
             renderCalendarScheduleBands(body, year, month, firstDay, daysInMonth);
+            renderCalendarSelectionOutline(body);
         }
 
         /*
@@ -13582,6 +13609,31 @@ onclick="showCalendarEntries('${dateStr}')">
          * これにより日付セルごとのstacking contextや選択・今日装飾の影響を受けず、
          * 週ごとに切り分けた帯をセルの実座標へ正確に配置できる。
          */
+        function renderCalendarSelectionOutline(body) {
+            const layer = body && body.querySelector('.calendar-schedule-overlay');
+            if (!layer) return;
+            const oldOutline = layer.querySelector('.calendar-selection-outline');
+            if (oldOutline) oldOutline.remove();
+
+            const selected = body.querySelector('.calendar-day.calendar-day-selected');
+            if (!selected) return;
+
+            const gridRect = body.getBoundingClientRect();
+            const rect = selected.getBoundingClientRect();
+            if (!gridRect.width || !rect.width || !rect.height) return;
+
+            const outline = document.createElement('div');
+            outline.className = 'calendar-selection-outline';
+            if (!selected.classList.contains('has-diary')) {
+                outline.classList.add('no-diary-selection');
+            }
+            outline.style.left = `${rect.left - gridRect.left}px`;
+            outline.style.top = `${rect.top - gridRect.top}px`;
+            outline.style.width = `${rect.width}px`;
+            outline.style.height = `${rect.height}px`;
+            layer.appendChild(outline);
+        }
+
         function renderCalendarScheduleBands(body, year, month, firstDay, daysInMonth) {
             const oldLayer = body.querySelector('.calendar-schedule-overlay');
             if (oldLayer) oldLayer.remove();
@@ -13695,6 +13747,7 @@ onclick="showCalendarEntries('${dateStr}')">
         // タッチ端末では :hover がタップ後も残ることがあるため、解除直後の残留色を抑止する。
         el.classList.add('calendar-selection-cleared');
     });
+    renderCalendarSelectionOutline(document.getElementById('calendar-body'));
 
     const selectedEntries = document.getElementById('selected-day-entries');
     if (!selectedEntries || !selectedEntries.innerHTML.trim()) return;
@@ -13739,6 +13792,7 @@ onclick="showCalendarEntries('${dateStr}')">
             el.classList.add('calendar-day-selected');
         }
     });
+    renderCalendarSelectionOutline(document.getElementById('calendar-body'));
 
     const selectionPanel = document.getElementById('selected-day-entries');
     if (selectionPanel) {
@@ -15930,10 +15984,6 @@ async function openMemoEditor(id = null) {
         deleteArea.style.display = id != null ? 'block' : 'none';
         deleteBtn.onclick = id != null ? () => deleteMemo(id) : null;
     }
-
-    // モバイルでは非表示状態の contenteditable を先に比較すると、
-    // 表示・フォーカス時のブラウザー整形を変更として誤検知することがある。
-    // 画面表示とタイトルへのフォーカスが完了してから比較基準を取得する。
     switchTab('memo-editor');
     const snapshotMemoId = id;
     setTimeout(() => {
@@ -15955,7 +16005,6 @@ function toggleMemoChecklistMode() {
     memoChecklistEnabled = !memoChecklistEnabled;
     panel.style.display = memoChecklistEnabled ? 'block' : 'none';
     toggle.classList.toggle('active', memoChecklistEnabled);
-    // オフにしても編集中の項目データは保持するが、保存対象からは除外する。
     if (memoChecklistEnabled && !memoChecklistDraft.length) {
         memoChecklistDraft.push({ text: '', done: false });
     }
@@ -16001,7 +16050,6 @@ function addMemoChecklistItem() {
 function removeMemoChecklistItem(index) {
     memoChecklistDraft.splice(index, 1);
 
-    // 最後の項目が削除されたら、チェックリスト機能自体を解除する
     if (memoChecklistDraft.length === 0) {
         const panel = document.getElementById('memo-checklist-panel');
         const toggle = document.getElementById('memo-checklist-toggle');
@@ -16075,8 +16123,6 @@ async function saveMemoInternal() {
         memos.push(entry);
     }
 
-    // 保存した場合は、新規作成・既存メモの編集を問わず、
-    // 保存したメモの閲覧画面へ移動する。
     currentEditingMemoId = null;
     memoChecklistDraft = [];
     memoChecklistEnabled = false;
@@ -16086,7 +16132,6 @@ async function saveMemoInternal() {
 }
 
 function cancelMemoEditor() {
-    // 編集破棄の確認は未保存の変更がある場合のみ表示する。
     if (!confirmEditorLeave('cancel')) return;
     currentEditingMemoId = null;
     memoChecklistDraft = [];
@@ -16111,15 +16156,12 @@ async function deleteMemo(id) {
     currentEditingMemoId = null;
     memoChecklistDraft = [];
     memoChecklistEnabled = false;
-    // 削除確定後は、編集中の未保存内容を理由に画面遷移を確認しない。
     pendingEditorSnapshot = null;
     bypassUnsavedEditorGuard = true;
     renderMemoPage();
     switchTab('memos');
 }
 
-        
-// でじ帖内のコピーはプレーンテキストに統一し、背景色・文字色などの書式をコピーしない。
 document.addEventListener('copy', function(e) {
     if (!e.clipboardData) return;
 
@@ -16143,7 +16185,6 @@ document.addEventListener('copy', function(e) {
 
     e.preventDefault();
     e.clipboardData.setData('text/plain', copiedText);
-    // text/html は設定しないため、色・背景色・フォント等の装飾は含まれない。
 }, true);
 
 document.addEventListener('input', function(e) {
@@ -16916,7 +16957,6 @@ html body[data-theme="dark"] #diary-tags:focus {
 }
 </style>
 <style id="unify-select-arrows-7px">
-/* すべての選択バーの矢印を7pxに統一。色・形・配置・欄本体は変更しない。 */
 html body select,
 html body .kawaii-select,
 html body select.kawaii-select,
@@ -16926,8 +16966,6 @@ html body[data-theme] .kawaii-select {
 }
 </style>
 <style id="final-unified-select-arrow-geometry-fix">
-/* 原因修正：ダーク・夜空だけ24×24の別SVGを使っていたため、同じ7px指定でも矢印の線が小さく見えていた。
-   全テーマで同一の12×8 SVGを使い、色・形・表示寸法を統一する。統計期間バーは対象外。 */
 html body[data-theme] select.kawaii-select,
 html body[data-theme] .kawaii-select,
 html body[data-theme] select:not(#stats-period-select) {
@@ -16950,7 +16988,6 @@ html body #view-home .card:has(#moodChart) .stats-chart-period select#stats-peri
 </style>
 
 <style id="select-bars-compact-final-verified">
-/* 最終上書き：統計グラフの期間選択以外をひと回りコンパクトにする。テーマ色・影・枠線は変更しない。 */
 html body select:not(#stats-period-select),
 html body select.kawaii-select:not(#stats-period-select),
 html body .kawaii-select:not(#stats-period-select) {
@@ -16959,7 +16996,6 @@ html body .kawaii-select:not(#stats-period-select) {
   font-size: 0.88rem !important; line-height: 1.25 !important;
   background-position: right 7px center !important; background-size: 8px 6px !important;
 }
-/* 統計グラフの期間選択欄はサイズ・表示を変更しない */
 html body #view-home .card:has(#moodChart) .stats-chart-period select#stats-period-select {
   min-height: initial !important; height: auto !important; padding: 5px 8px !important;
   border-radius: initial !important; font-size: 1em !important; line-height: normal !important;
@@ -16967,7 +17003,7 @@ html body #view-home .card:has(#moodChart) .stats-chart-period select#stats-peri
 }
 </style>
 <style id="final-three-input-underline-fix">
-/* 最終統一：全テーマの個別 input ルールより優先。テーマ色変数はそのまま使用する。 */
+
 html body[data-theme] #view-diaries #search-input,
 html body[data-theme] #view-diaries #search-input:focus {
   -webkit-appearance: none !important; appearance: none !important;
@@ -17031,7 +17067,6 @@ html body #diary-tags-underline-wrap > input#diary-tags:hover {
 </style>
 
 <style id="memo-checklist-independent-straight-underlines-final">
-/* メモのチェック項目：border-bottomを使わず、背景の水平線で下線を描画する。 */
 html body #memo-checklist-items .memo-checklist-item input[type="text"],
 html body #memo-checklist-items .memo-checklist-item input[type="text"]:focus,
 html body #memo-checklist-items .memo-checklist-item input[type="text"]:hover,
@@ -17057,7 +17092,7 @@ html body #memo-checklist-items .memo-checklist-item.is-done input[type="text"]:
 
 
 <style id="editor-date-select-match-stats-period">
-/* 日記・予定の編集画面の日付選択を、統計グラフの期間選択と同じ輪郭・配色・質感に統一。ネイティブのカレンダー操作は維持。 */
+
 html body[data-theme] #view-editor #diary-date-input {
   box-sizing: border-box !important;
   padding: 4px 8px !important;
@@ -17088,7 +17123,6 @@ html body[data-theme] #view-editor #diary-date-input:active {
 
 
 <style id="restore-first-passcode-screen-input-original-underline">
-/* 最初のパスコード照合画面だけ、入力欄を元の枠線デザインに戻す。他の認証入力欄は直線下線のまま維持。 */
 html body #lock-screen #pass-input,
 html body #lock-screen #pass-input:hover,
 html body #lock-screen #pass-input:focus,
@@ -17171,7 +17205,7 @@ html body #view-calendar #selected-day-entries .diary-item {
 
 
 <style id="schedule-format-toolbar-no-gray-background">
-/* 予定ページの太字・斜体ツールバー背面の灰色をなくす */
+
 #schedule-format-toolbar {
     background: transparent !important;
     padding: 0 !important;
@@ -17184,15 +17218,11 @@ html body #view-calendar #selected-day-entries .diary-item {
 }
 </style>
 
-<!-- でじ帖：スマートフォン／ブラウザの戻る操作による誤終了を防止 -->
+
 <script id="dejicho-back-navigation-guard">
 (function installDejichoBackNavigationGuard() {
     'use strict';
 
-    // Android PWA の戻る要求は、履歴を大量に積んで妨害しない。
-    // Chrome の History Manipulation Intervention により、ユーザー操作なしで
-    // pushState() した同一ドキュメント履歴は戻るボタンからまとめてスキップされ得る。
-    // CloseWatcher が使える環境では、ブラウザー標準の Close Request 経路を利用する。
     const isStandalonePWA = (() => {
         try {
             return !!(window.matchMedia && (
@@ -17223,8 +17253,6 @@ html body #view-calendar #selected-day-entries .diary-item {
         if (closeWatcher) return true;
 
         try {
-            // ページにつき1つだけ作る。常時作り直すと、ユーザーが終了できなくなる
-            // ため、close イベント後には再生成しない。
             const watcher = new window.CloseWatcher();
             closeWatcher = watcher;
 
@@ -17232,8 +17260,6 @@ html body #view-calendar #selected-day-entries .diary-item {
                 cancelEvents++;
                 lastEvent = 'cancel';
                 persistEditingDraft();
-                // CloseWatcher の anti-abuse 制限に従い、ユーザー操作が有効な
-                // 場合に限ってこの戻る要求を1回保留する。
                 event.preventDefault();
             });
 
@@ -17242,8 +17268,6 @@ html body #view-calendar #selected-day-entries .diary-item {
                 lastEvent = 'close';
                 persistEditingDraft();
                 closeWatcher = null;
-                // ここで再生成しない。連続して戻る操作したユーザーが
-                // アプリから抜けられなくなるのを防ぐ。
             });
             lastEvent = 'installed';
             return true;
@@ -17619,11 +17643,8 @@ html body #view-calendar #selected-day-entries .diary-item {
     window.addEventListener('beforeunload', saveBackgroundState, { capture: true });
     window.addEventListener('pageshow', event => {
         if (event.persisted) restoreScroll(readViewState());
-        // 同じドキュメントの復帰では編集画面を変更しない。
-        // OSによりプロセスが破棄されて再起動した場合は、認証成功後の switchTab で下書きを復元。
     });
 
-    // 起動時の一般画面復元。編集中の下書きがある場合は、認証後に下書き復元を優先する。
     const savedState = readViewState();
     if (savedState && savedState.view && typeof window.switchTab === 'function') {
         const originalSwitchTabForView = window.switchTab;
@@ -17635,8 +17656,6 @@ html body #view-calendar #selected-day-entries .diary-item {
             if (!restoringDraft && !draftRestored && appIsUnlocked()) setTimeout(() => restoreEditorDraft(), 0);
             return result;
         };
-        // 下書き復元ラッパーを重ねるだけで、既存の履歴ガードは変更しない。
-        // ただし上の switchTab ラッパーが同じ役割を担うため、ここでは二重ラップしない。
     }
 })();
 </script>
@@ -17783,14 +17802,12 @@ html body[data-theme] #view-editor #schedule-end-date-input{box-sizing:border-bo
 html body[data-theme] #view-editor #schedule-end-date-input:hover,html body[data-theme] #view-editor #schedule-end-date-input:focus,html body[data-theme] #view-editor #schedule-end-date-input:focus-visible,html body[data-theme] #view-editor #schedule-end-date-input:active{border:1px solid color-mix(in srgb,var(--primary-color,#777) 58%,transparent)!important;border-radius:8px!important;background-color:var(--card-bg,#fff)!important;color:var(--text-color,inherit)!important;box-shadow:none!important;outline:none!important;outline-offset:0!important;}
 </style>
 <style id="schedule-period-date-row-fade-transition">
-/* 期間終了日の表示を、瞬時に切り替えず高さと透明度を連動させて滑らかに開閉する。 */
 #view-editor .schedule-period-date-row{
   display:grid;
   max-height:64px;
   opacity:1;
   overflow:hidden;
   margin-top:2px;
-  /* transformによるGPU合成・サブピクセル描画を避け、文字と入力欄を鮮明に保つ。 */
   transition:max-height .26s ease,opacity .22s ease,margin-top .26s ease;
 }
 #view-editor .schedule-period-date-row.is-collapsed{
