@@ -6363,7 +6363,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.8.4 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.8.5 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -6995,7 +6995,6 @@ if (config.hasUnlockedMaster) {
             return encrypted;
         }
         async function buildAutoBackupPayload() {
-            await purgePastSchedulesFromDatabase();
             const encryptedAuth = await ensureEncryptedAuthBackup();
             const backupConfig = { ...config };
             delete backupConfig.password;
@@ -8127,6 +8126,7 @@ async function purgePastSchedulesFromDatabase() {
         const today = getLocalDateString(new Date());
         const isPast = record => { const lastDate = String(record?.endDate || record?.date || '').slice(0,10); return !!record && isValidCalendarDate(lastDate) && lastDate < today; };
         let verifiedRecords = [];
+        let deletedAnyPastSchedule = false;
         for (let attempt = 0; attempt < 5; attempt++) {
             const currentRecords = await getAllFromDB('schedules');
             const pastRecords = currentRecords.filter(isPast);
@@ -8137,7 +8137,7 @@ async function purgePastSchedulesFromDatabase() {
                         tx = db.transaction('schedules', 'readwrite');
                         const store = tx.objectStore('schedules');
                         for (const record of pastRecords) store.delete(record.id);
-                        tx.oncomplete = resolve;
+                        tx.oncomplete = () => { deletedAnyPastSchedule = true; resolve(); };
                         tx.onerror = () => reject(tx.error || new Error('過去の予定の削除に失敗しました'));
                         tx.onabort = () => reject(tx.error || new Error('過去の予定の削除が中断されました'));
                     } catch (error) { reject(error); }
@@ -8149,6 +8149,9 @@ async function purgePastSchedulesFromDatabase() {
             if (remainingPast.length === 0) {
                 schedules = verifiedRecords;
                 invalidateCaches();
+                // IndexedDBから削除した予定を自動バックアップにも反映し、
+                // 古いバックアップから期限切れ予定が復活するのを防ぐ。
+                if (deletedAnyPastSchedule) queueAutoBackupSync();
                 return verifiedRecords;
             }
         }
@@ -8158,12 +8161,36 @@ async function purgePastSchedulesFromDatabase() {
     finally { pastSchedulePurgePromise = null; }
 }
 
-// アプリを開いたまま日付が変わった場合にも、過去の予定を速やかに消去する。
-setInterval(() => {
-    void purgePastSchedulesFromDatabase().catch(error => console.error('過去の予定の自動削除に失敗しました:', error));
-}, 60 * 1000);
+// 次の日付に切り替わる時刻だけを予約し、その瞬間に一度だけ期限切れ予定を確認する。
+let pastSchedulePurgeObservedDate = getLocalDateString(new Date());
+let pastScheduleMidnightTimer = null;
+function schedulePastScheduleMidnightCheck() {
+    if (pastScheduleMidnightTimer !== null) clearTimeout(pastScheduleMidnightTimer);
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+    pastScheduleMidnightTimer = setTimeout(async () => {
+        pastScheduleMidnightTimer = null;
+        const currentDate = getLocalDateString(new Date());
+        if (currentDate !== pastSchedulePurgeObservedDate) {
+            pastSchedulePurgeObservedDate = currentDate;
+            try {
+                await purgePastSchedulesFromDatabase();
+            } catch (error) {
+                console.error('日付変更時の過去予定の自動削除に失敗しました:', error);
+            }
+        }
+        schedulePastScheduleMidnightCheck();
+    }, Math.max(1, nextMidnight.getTime() - now.getTime()));
+}
+schedulePastScheduleMidnightCheck();
+// OS側の休止などで午前0時のタイマーが遅れた場合は、復帰時に日付変更を検知したときだけ補完する。
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void purgePastSchedulesFromDatabase().catch(error => console.error('過去の予定の再確認に失敗しました:', error));
+    if (document.hidden) return;
+    const currentDate = getLocalDateString(new Date());
+    if (currentDate === pastSchedulePurgeObservedDate) return;
+    pastSchedulePurgeObservedDate = currentDate;
+    void purgePastSchedulesFromDatabase().catch(error => console.error('日付変更後の過去予定の自動削除に失敗しました:', error));
+    schedulePastScheduleMidnightCheck();
 });
 
 async function loadData() {
@@ -10011,19 +10038,25 @@ function cancelEditor() {
         
         
         function getStableNotificationMessage(messages, scheduleId, dateObj) {
+            if (!Array.isArray(messages) || messages.length === 0) return '';
+
             const dateStr = getLocalDateString(dateObj);
             const parts = dateStr.split('-').map(Number);
             const utcDay = Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+            // 2日単位で区切り、同じ予定では2日間同じメッセージを表示する。
             const dayBucket = Math.floor(utcDay / 2);
-            const key = `${dayBucket}:${scheduleId ?? ''}`;
 
+            // 予定IDごとに開始位置を変え、2日ごとに必ず次のメッセージへ進める。
+            // 乱数や保存データに依存しないため、再描画・再起動後も結果が安定する。
+            const key = String(scheduleId ?? '');
             let hash = 2166136261;
             for (let i = 0; i < key.length; i++) {
                 hash ^= key.charCodeAt(i);
                 hash = Math.imul(hash, 16777619);
             }
             hash >>>= 0;
-            return messages[hash % messages.length];
+            const index = (hash % messages.length + (dayBucket % messages.length)) % messages.length;
+            return messages[index];
         }
 
         // 起動時のセキュリティ設定リマインダー専用の同期描画。
@@ -10224,7 +10257,11 @@ else if (diffDays === 183) dayText = "6ヶ月後に";
                 const rangeEndDay = Number(rangeEnd.slice(8, 10));
                 const rangeEndDate = new Date(`${rangeEnd}T00:00:00`);
                 const remainingDays = Math.max(0, Math.round((rangeEndDate - today) / (1000 * 60 * 60 * 24)));
-                dayText = `${rangeEndMonth}月${rangeEndDay}日 (残り${remainingDays}日) まで`;
+                const rangeEndYear = rangeEndDate.getFullYear();
+                const rangeEndLabel = rangeEndYear !== today.getFullYear()
+                    ? `${rangeEndYear}年${rangeEndMonth}月${rangeEndDay}日`
+                    : `${rangeEndMonth}月${rangeEndDay}日`;
+                dayText = `${rangeEndLabel} (残り${remainingDays}日) まで`;
             }
         }
         if (dayText !== "") {
@@ -13555,8 +13592,6 @@ function filterBySpecificDate(date) {
 }
 
         async function renderCalendar() {
-            // カレンダー描画前に期限切れ予定をDBから削除・検証し、ドットの元データを更新する。
-            await purgePastSchedulesFromDatabase();
             // 既存の感情ヒートマップと同じテーマ別カラーをカレンダーでも参照する。
             const calendarMoodColors = {};
             for (let mood = 0; mood <= 5; mood++) {
@@ -15109,7 +15144,6 @@ async function exportData(){
      if (!(await getInternalDataKeyBackupEnvelope())) await ensureInternalDataKeyRecoveryWrap(password);
      await saveConfig();
    }
-   await purgePastSchedulesFromDatabase();
    const backupConfig={...config};
    delete backupConfig.password;
    delete backupConfig.customRecoveryPass;
