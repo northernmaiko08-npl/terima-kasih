@@ -10198,7 +10198,7 @@ else if (diffDays === 183) dayText = "6ヶ月後に";
                 const rangeEndDay = Number(rangeEnd.slice(8, 10));
                 const rangeEndDate = new Date(`${rangeEnd}T00:00:00`);
                 const remainingDays = Math.max(0, Math.round((rangeEndDate - today) / (1000 * 60 * 60 * 24)));
-                dayText = `あと${rangeEndMonth}月${rangeEndDay}日 (残り${remainingDays}日) まで`;
+                dayText = `${rangeEndMonth}月${rangeEndDay}日 (残り${remainingDays}日) まで`;
             }
         }
         if (dayText !== "") {
