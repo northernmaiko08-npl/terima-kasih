@@ -2355,15 +2355,14 @@ body[data-theme="cosmos"] {
 .has-diary:not(.calendar-day):hover * {
     color: var(--text-color) !important;
 }
-        /* 単日予定だけを日付数字の直下・セル中央にドット表示する。期間予定は専用オーバーレイで描画。 */
+        /* 単発予定のドットは日付セルの左上端に配置する。期間予定の線は数字の下側に配置。 */
         #view-calendar .calendar-day.has-single-schedule::after {
             content: '';
             position: absolute;
             width: 8px;
             height: 8px;
-            left: 50%;
-            bottom: 4px;
-            transform: translateX(-50%);
+            top: 10px;
+            left: 10px;
             border-radius: 50%;
             background: var(--accent-color);
             pointer-events: none;
@@ -6338,7 +6337,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.7.10 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.8.3 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -6361,7 +6360,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 </div>
 <div id="schedule-period-date-row" class="schedule-period-date-row is-collapsed" aria-hidden="true">
 <label for="schedule-end-date-input">終了日</label>
-<input id="schedule-end-date-input" type="date" aria-label="予定の終了日"/>
+<input id="schedule-end-date-input" type="date" aria-label="予定の終了日" onchange="updateScheduleEndDateDisplay()"/>
 </div>
 </div>
 <div id="diary-only-fields">
@@ -9827,6 +9826,15 @@ function updateCharCount() {
     }
 }
 
+function updateScheduleEndDateDisplay() {
+    const input = document.getElementById('schedule-end-date-input');
+    const display = document.getElementById('schedule-end-date-display');
+    if (!input || !display) return;
+    const value = String(input.value || '');
+    const match = value.match(/^\d{4}-(\d{2})-(\d{2})$/);
+    display.textContent = match ? `${Number(match[1])}月${Number(match[2])}日` : '日付を選択';
+}
+
 function toggleSchedulePeriod(enabled) {
     const dateRow = document.getElementById('schedule-period-date-row');
     const endInput = document.getElementById('schedule-end-date-input');
@@ -9838,6 +9846,7 @@ function toggleSchedulePeriod(enabled) {
         endInput.min = startInput.value || startInput.min || '';
         if (!endInput.value || endInput.value < startInput.value) endInput.value = startInput.value;
     }
+    updateScheduleEndDateDisplay();
 }
 
 function openEditor(type = 'diary', id = null) {
@@ -9913,7 +9922,7 @@ function openEditor(type = 'diary', id = null) {
         const item = type === 'diary' ? diaryMap.get(id) : scheduleMap.get(id);
         titleInput.value = item.title; 
         dateInput.value = item.date;
-        if (type === 'schedule' && scheduleEndInput) { scheduleEndInput.value = item.endDate || item.date; scheduleEndInput.min = item.date; const periodToggle = document.getElementById('schedule-period-enabled'); if (periodToggle) periodToggle.checked = !!item.endDate && item.endDate !== item.date; toggleSchedulePeriod(!!periodToggle?.checked); }
+        if (type === 'schedule' && scheduleEndInput) { scheduleEndInput.value = item.endDate || item.date; updateScheduleEndDateDisplay(); scheduleEndInput.min = item.date; const periodToggle = document.getElementById('schedule-period-enabled'); if (periodToggle) periodToggle.checked = !!item.endDate && item.endDate !== item.date; toggleSchedulePeriod(!!periodToggle?.checked); }
         contentDiv.innerHTML = removeGeneratedLinksForEditing(item.content || '');
         
         if (type === 'diary') { 
@@ -9924,7 +9933,7 @@ function openEditor(type = 'diary', id = null) {
     } else {
         titleInput.value = ''; 
         dateInput.value = getLocalDateString(new Date());
-        if (type === 'schedule' && scheduleEndInput) { scheduleEndInput.value = dateInput.value; scheduleEndInput.min = dateInput.value; const periodToggle = document.getElementById('schedule-period-enabled'); if (periodToggle) periodToggle.checked = false; toggleSchedulePeriod(false); }
+        if (type === 'schedule' && scheduleEndInput) { scheduleEndInput.value = dateInput.value; updateScheduleEndDateDisplay(); scheduleEndInput.min = dateInput.value; const periodToggle = document.getElementById('schedule-period-enabled'); if (periodToggle) periodToggle.checked = false; toggleSchedulePeriod(false); }
         
         if (type === 'diary') { 
             contentDiv.innerHTML = ''; 
@@ -10181,7 +10190,17 @@ else if (diffDays === 92) dayText = "3ヶ月後に";
 else if (diffDays === 183) dayText = "6ヶ月後に";
         const todayText = getLocalDateString(today);
         const rangeEnd = String(s.endDate || s.date || '').slice(0,10);
-        if (s.date <= todayText && rangeEnd >= todayText && rangeEnd > s.date) dayText = `${rangeEnd}まで`;
+        if (s.date <= todayText && rangeEnd >= todayText && rangeEnd > s.date) {
+            if (rangeEnd === todayText) {
+                dayText = "今日まで";
+            } else {
+                const rangeEndMonth = Number(rangeEnd.slice(5, 7));
+                const rangeEndDay = Number(rangeEnd.slice(8, 10));
+                const rangeEndDate = new Date(`${rangeEnd}T00:00:00`);
+                const remainingDays = Math.max(0, Math.round((rangeEndDate - today) / (1000 * 60 * 60 * 24)));
+                dayText = `あと${rangeEndMonth}月${rangeEndDay}日 (残り${remainingDays}日) まで`;
+            }
+        }
         if (dayText !== "") {
             const messages = ["万全の準備を整えましょう！","もちろん準備万端だよね...？","最高の1日になりますように！","通知があってよかったね！","予定があるっていいね👍️","君の予定って面白いよね🤭","僕も参加したいな！🫣","ここをタップして予定を確認しよう！","カウントダウン刻む？","通知を送る仕事も疲れるのよ...🥱","🫥(一言メッセージサボり中...)","↑この予定って具体的に何をするの？👀","君、けっこうマメだねぇ🤔","いつだってゆるく生きていこう👊","でじ帖って使いやすい？🤨","いつもお疲れ様だよ🐣","1ヶ月連続で日記書いたらご褒美あるらしいよ...🤫","ヒートマップ全部埋めたらご褒美あるらしいよ...🤫","予定に「誕生日」を設定したら何かが起こるかもよ...🤫","👁️ 👁️(君の動向を把握中...)","ずっと君を監視しているよ🥺","いってらっしゃい！🫡","もしかして、忘れてた？😏","健闘を祈る！🫡","予定管理はバッチリだね！","僕も予定の通知を頑張るから、君も頑張って！😇","加油〜！🔥","君、また会ったね！😉","テーマデザインは12種類あるんだよ！","たまには長文日記も書いてみない？","テンプレは15種類あるんだよ！","本人確認パスコードって覚えてるよね？？","↑そんなに大事な予定なのかい？👀","でじ帖って神アプリだよね！","100日連続で日記書いたらご褒美あるらしいよ...","予定たくさん立てるとご褒美もらえるらしいよ...","今日も生存確認っと...。","はいはいおつかれ〜👋","すっぽかし注意！","通知してくれる僕に感謝してほしいね😕","うへへ、おつ〜🤗","おっ、この予定キマってるね😎","大丈夫だぁ、自信持っていけぇ🌝","✌切り替えピースでいこう✌","無理しすぎないでね🤒","へぇ、僕を置いていくんだ...。👀","実は、スマホよりパソコンの方が使いやすいの...🥺","なんだ、この予定は楽勝だね！😀","↑あ、なるほどね😅","相変わらず変な予定だねぇ😌","人生は急勾配のロングマラソンだよ🏃","一日一善を心がけてみよう！","北の舞妓さんの他のアプリ使ってみてね！","でじ帖は気に入っていただけましたか？","充実してるねぇ......","でじ帖は85万文字のコードで作られているんだ！🔥","コード1.5万行超のアツさを感じているかな？🔥","体調管理しっかりしてね〜🤧","でじ帖は僕以外に誰にも見られないんだよ！👀","いつもでじ帖をつかってくれてありがとう✨️","👁️👄👁️(..........................。)","スラマッ・プタン！この予定楽しそうだね！😀","🅿️てめぇ、ピざけんな！！！🍕","もちろん君はAndorid勢だよね？😳","💃🍮絶望プリンちゃんの舞🍮🕺","💃🍮羨望プリンちゃんの舞🍮🕺","💃🍮渇望プリンちゃんの舞🍮🕺","ブックマークで思い出を整理しよう！📖","あら、素敵✨️","んにゃっち！🐱","思い出を、記録から記憶へ。"];
             const randomMsg = getStableNotificationMessage(messages, s.id, today);
@@ -13625,24 +13644,38 @@ onclick="showCalendarEntries('${dateStr}')">
                         const lastRect = lastCell.getBoundingClientRect();
                         const band = document.createElement('div');
                         band.className = 'calendar-schedule-band';
-                        // 予定そのものの開始・終点だけ内側へ。
-                        // モバイルでは日付セル幅に応じて余白を縮め、最終日の帯が
-                        // 固定15pxの余白によって不自然に長く見えるのを防ぐ。
-                        const edgeInset = Math.min(15, firstRect.width * 0.22, lastRect.width * 0.22);
-                        const leftInset = startKey === visibleStart ? edgeInset : 0;
-                        const rightInset = endKey === schedule.end ? edgeInset : 0;
+                        // モバイルでは期間帯の端を日付セルの中央に合わせる。
+                        // これにより最終日側だけセル幅いっぱいに伸びて見える状態を避け、
+                        // 日付選択欄（各日付セル）の中心位置を基準に期間を表示する。
+                        const isMobileCalendar = window.matchMedia('(max-width: 600px)').matches;
+                        // 前月から続く期間予定は、月初が週の途中でも行の左端から線をつなぐ。
+                        // 月境界は予定の開始端ではないため、ここでは丸みを付けない。
+                        const continuesFromPreviousMonth =
+                            schedule.start < monthStart &&
+                            startKey === visibleStart &&
+                            firstDay > 0;
+                        // 月初より前の空白セルには線を伸ばさず、当月最初の日付セルの左端から続ける。
+                        const leftEdge = firstRect.left;
+                        const leftInset = startKey === visibleStart && schedule.start >= monthStart
+                            ? (isMobileCalendar ? firstRect.width / 2 : Math.min(15, firstRect.width * 0.22))
+                            : 0;
+                        const rightInset = endKey === schedule.end
+                            ? (isMobileCalendar ? lastRect.width / 2 : Math.min(15, lastRect.width * 0.22))
+                            : 0;
                         // %指定による親幅・小数丸めのずれを避け、実測座標をpxで反映する。
-                        band.style.left = `${firstRect.left - gridRect.left + leftInset}px`;
-                        band.style.width = `${Math.max(0, lastRect.right - firstRect.left - leftInset - rightInset)}px`;
-                        // 日付数字の実際の描画位置を基準に、帯をその直上へ配置する。
+                        band.style.left = `${leftEdge - gridRect.left + leftInset}px`;
+                        band.style.width = `${Math.max(0, lastRect.right - leftEdge - leftInset - rightInset)}px`;
+                        // 日付数字の実際の描画位置を基準に、帯をその下側へ配置する。
                         // セル高や画面幅が変わっても数字との間隔を維持する。
                         const dayNumber = firstCell.querySelector('.calendar-day-number');
                         const numberRect = dayNumber ? dayNumber.getBoundingClientRect() : firstRect;
-                        const bandHeight = 7;
-                        const numberGap = 8;
-                        band.style.top = `${numberRect.top - gridRect.top - bandHeight - numberGap}px`;
+                        const numberGap = 5;
+                        band.style.top = `${numberRect.bottom - gridRect.top + numberGap}px`;
+                        const leftRadius = continuesFromPreviousMonth
+                            ? 0
+                            : (startKey === visibleStart ? 7 : 2);
                         band.style.borderRadius =
-                            `${startKey === visibleStart ? 7 : 2}px ${endKey === schedule.end ? 7 : 2}px ${endKey === schedule.end ? 7 : 2}px ${startKey === visibleStart ? 7 : 2}px`;
+                            `${leftRadius}px ${endKey === schedule.end ? 7 : 2}px ${endKey === schedule.end ? 7 : 2}px ${leftRadius}px`;
                         layer.appendChild(band);
                     }
 
@@ -17707,6 +17740,8 @@ html body #view-bookmarks #bookmark-total-count {
     }
 }
 </style>
+
+
 </body>
 
 
