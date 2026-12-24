@@ -6337,7 +6337,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.8.4 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.8.5 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -6350,17 +6350,13 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 </div>
 <input id="diary-title" placeholder="タイトル" style="font-size:1.2rem; padding:10px; border:none; border-bottom:2px solid var(--primary-color); outline:none; background:transparent;" type="text"/>
 <input id="diary-date-input" type="date"/>
-<div id="schedule-end-date-wrap" style="display:none; margin-top:6px;">
+<div id="schedule-period-toggle-wrap" style="display:none; margin-top:6px;">
 <div class="schedule-period-toggle-row">
 <label for="schedule-period-enabled" class="schedule-period-toggle-label">期間を指定する</label>
 <label class="schedule-period-switch" aria-label="期間指定を切り替える">
 <input id="schedule-period-enabled" type="checkbox" onchange="toggleSchedulePeriod(this.checked)"/>
 <span class="schedule-period-switch-track"></span>
 </label>
-</div>
-<div id="schedule-period-date-row" class="schedule-period-date-row is-collapsed" aria-hidden="true">
-<label for="schedule-end-date-input">終了日</label>
-<input id="schedule-end-date-input" type="date" aria-label="予定の終了日" onchange="updateScheduleEndDateDisplay()"/>
 </div>
 </div>
 <div id="diary-only-fields">
@@ -6477,6 +6473,10 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <div class="toolbar" id="schedule-format-toolbar" style="display:none;">
 <button class="tool-btn" type="button" onclick="execCmd('bold')" aria-label="太字" title="太字"><b>B</b></button>
 <button class="tool-btn" type="button" onclick="execCmd('italic')" aria-label="斜体" title="斜体"><i>I</i></button>
+<div id="schedule-period-date-row" class="schedule-period-date-row is-collapsed" aria-hidden="true">
+<label for="schedule-end-date-input">終了日 :</label>
+<input id="schedule-end-date-input" type="date" aria-label="予定の終了日" onchange="updateScheduleEndDateDisplay()"/>
+</div>
 </div>
 <div contenteditable="true" id="diary-content" placeholder="ここに本文を入力しましょう"></div>
 <div id="char-count" style="text-align: left; font-size: 0.85rem; color: var(--primary-color); margin-top: 6px; font-weight: 500;">
@@ -9881,9 +9881,9 @@ function openEditor(type = 'diary', id = null) {
     const diaryFields = document.getElementById('diary-only-fields');
     const diaryFooter = document.getElementById('diary-only-footer');
     const scheduleFormatToolbar = document.getElementById('schedule-format-toolbar');
-    const scheduleEndWrap = document.getElementById('schedule-end-date-wrap');
+    const schedulePeriodToggleWrap = document.getElementById('schedule-period-toggle-wrap');
     const scheduleEndInput = document.getElementById('schedule-end-date-input');
-    if (scheduleEndWrap) scheduleEndWrap.style.display = type === 'schedule' ? 'block' : 'none';
+    if (schedulePeriodToggleWrap) schedulePeriodToggleWrap.style.display = type === 'schedule' ? 'block' : 'none';
     const charCountEl = document.getElementById('char-count');
     if (charCountEl) charCountEl.classList.toggle('schedule-char-count', type === 'schedule');
 
@@ -17177,6 +17177,11 @@ html body #view-calendar #selected-day-entries .diary-item {
     padding: 0 !important;
     border-radius: 0 !important;
 }
+
+#schedule-format-toolbar #schedule-period-date-row {
+    margin-left: auto !important;
+    margin-right: 0 !important;
+}
 </style>
 
 <!-- でじ帖：スマートフォン／ブラウザの戻る操作による誤終了を防止 -->
@@ -17735,6 +17740,28 @@ html body #view-bookmarks #bookmark-total-count {
 </style>
 
 
+
+<style id="schedule-format-toolbar-fixed-button-size-final">
+/* 予定編集画面の太字・斜体ボタン：表示切替・書式ON/OFF・ホバーでも高さを固定。
+   横幅は固定値を与えず、元の文字幅と左右paddingを維持する。 */
+html body #view-editor #schedule-format-toolbar > button.tool-btn,
+html body #view-editor #schedule-format-toolbar > button.tool-btn.active,
+html body #view-editor #schedule-format-toolbar > button.tool-btn[aria-pressed="true"],
+html body #view-editor #schedule-format-toolbar > button.tool-btn[aria-pressed="false"] {
+    box-sizing: border-box !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
+    align-self: flex-start !important;
+    padding: 4px 8px !important;
+    line-height: 1.35 !important;
+    transform: none !important;
+}
+</style>
 </body>
 
 
