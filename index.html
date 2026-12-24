@@ -5629,7 +5629,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <section class="view" id="view-memo-editor">
 <div class="card memo-editor-card">
     <div class="memo-editor-top">
-        <button class="btn" type="button" onclick="cancelMemoEditor()" aria-label="戻る" title="戻る">戻る</button>
+        <button class="btn" type="button" onclick="cancelMemoEditor()" aria-label="キャンセル" title="キャンセル">キャンセル</button>
         <button class="btn btn-primary" type="button" onclick="saveMemo()">保存</button>
     </div>
 
@@ -6337,7 +6337,7 @@ html body .memo-editor-tools button.tool-btn:not(.active)[aria-pressed="false"] 
 <p style="text-align: center; margin-top: 2rem; opacity: 0.6;">
                 Dedicated to Poteto 🐾 (愛犬・ぽてとへ)
             <br/>To my beloved companion, who filled my life with love and happiness.
-    <br/><br/>ver 3.8.3 © 2026 でじ帖プロジェクト
+    <br/><br/>ver 3.8.4 © 2026 でじ帖プロジェクト
     <br/>Developed by northern maiko (北の舞妓さん)
             </p>
 </div>
@@ -15852,13 +15852,9 @@ function closeMemoViewer() {
 function showMemoLimitDialog() {
     const message = [
         'メモの作成上限に達しました',
-        '',
         'メモは最大10件まで作成できます。',
-        '新しいメモを作成するには、既存のメモを整理してください。',
-        '',
-        'OK：メモ一覧を確認する',
-        'キャンセル：閉じる'
-    ].join('\\n');
+        '新しいメモを作成するには、既存のメモを整理してください。'
+    ].join('\n');
 
     if (window.confirm(message)) {
         renderMemoPage();
@@ -15894,11 +15890,9 @@ async function openMemoEditor(id = null) {
     if (activeView && (activeView.id === 'view-editor' || activeView.id === 'view-memo-editor')) {
         if (!confirmEditorLeave('page')) return false;
     }
-    const activeId = activeView ? activeView.id.replace('view-', '') : 'memos';
-    // 編集画面の「戻る」は保存を行わず、必ずメモ一覧へ戻す。
-    // 未保存の入力内容を閲覧画面として表示してしまわないよう、
-    // 編集開始元が閲覧画面だった場合も一覧へ戻す。
-    memoEditorReturnViewId = 'memos';
+    const activeId = activeView ? activeView.id.replace('view-', '') : 'home';
+    // キャンセル時は、メモ編集画面を開く直前に表示していた画面へ戻す。
+    memoEditorReturnViewId = activeId || 'home';
     currentEditingMemoId = id;
     memoChecklistDraft = [];
     memoChecklistEnabled = false;
@@ -16098,8 +16092,10 @@ function cancelMemoEditor() {
     memoChecklistDraft = [];
     memoChecklistEnabled = false;
     bypassUnsavedEditorGuard = true;
-    switchTab('memos');
-    renderMemoPage();
+    const returnView = memoEditorReturnViewId || 'memos';
+    memoEditorReturnViewId = 'memos';
+    if (returnView === 'memos') renderMemoPage();
+    switchTab(returnView);
 }
 
 async function deleteMemo(id) {
